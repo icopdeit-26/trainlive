@@ -1,10 +1,10 @@
 # MANUAL PENGGUNAAN TRAINLIVE
 
 **Panduan Pengguna, Fasilitator, dan Administrator**  
-**Studi Kasus:** Customer Trust Challenge — PT Bank Pembangunan Daerah Sulawesi Tengah  
+**Studi Kasus:** TrainLive — PT Bank Pembangunan Daerah Sulawesi Tengah  
 **Versi:** 1.0 | **Tanggal:** 5 November 2026 | **Bahasa:** Indonesia  
 **Rujukan sistem:** [https://ct-kohl.vercel.app/](https://ct-kohl.vercel.app/)  
-**Source of truth:** [Repository CustomerTrust — branch main](https://github.com/elanghaqeem-hash/CustomerTrust)
+**Source of truth:** [Repository TrainLive — branch main](https://github.com/elanghaqeem-hash/CustomerTrust)
 
 > **STATUS OPERASIONAL — BELUM DIBUKA UNTUK PESERTA NYATA.** Antarmuka TrainLive telah dibangun, namun berdasarkan verifikasi repository tanggal 5 November 2026, produksi belum siap digunakan: health check masih `503 setup_required`, database aplikasi produksi belum dikonfigurasi, dan identitas staf SSO/MFA belum tersedia. Petunjuk di bawah menjelaskan alur aplikasi yang diimplementasikan dan langkah persiapan teknis, **bukan** konfirmasi bahwa pelatihan dengan data peserta nyata dapat segera dilaksanakan.
 
@@ -12,7 +12,7 @@
 
 TrainLive adalah aplikasi web untuk interaksi training individual bersamaan dengan Zoom atau Microsoft Teams. Peserta mengakses dari HP/laptop tanpa memasang aplikasi, menerima aktivitas saat fasilitator membukanya, lalu dapat mengirim jawaban dan menyusun lembar kerja pribadi. Setiap kelas memakai kode akses dan data terpisah.
 
-**Isi paket kelas Customer Trust Challenge:** pre-test 10 pertanyaan, satu pertanyaan terbuka (*chat warm-up*), satu polling multi-pilihan, 11 kuis skenario, post-test 10 pertanyaan, evaluasi enam pertanyaan, serta lima lembar kerja LK1–LK5. Kapasitas awal yang dikonfigurasi oleh alat pembentukan kelas adalah **25 peserta/kelas**; sesi pelatihan dijadwalkan pukul **09.00–16.00 WITA**.
+**Isi paket kelas TrainLive:** pre-test 10 pertanyaan, satu pertanyaan terbuka (*chat warm-up*), satu polling multi-pilihan, 11 kuis skenario, post-test 10 pertanyaan, evaluasi enam pertanyaan, serta lima lembar kerja LK1–LK5. Kapasitas awal yang dikonfigurasi oleh alat pembentukan kelas adalah **25 peserta/kelas**; sesi pelatihan dijadwalkan pukul **09.00–16.00 WITA**.
 
 **Dokumen ini diperuntukkan bagi:** (1) peserta, (2) trainer/fasilitator serta co-host yang ditugaskan, (3) administrator/operator teknis. Prosedur administrator seperti pembuatan kelas dan penyediaan akses staf saat ini menggunakan alat terkontrol, belum seluruhnya tersedia sebagai menu web.
 
@@ -95,7 +95,7 @@ TrainLive adalah aplikasi web untuk interaksi training individual bersamaan deng
 ### 4.2 Polling
 
 1. Ketika aktivitas berlabel **POLLING** dibuka, baca instruksi dengan cermat.
-2. Pada polling Customer Trust, pilih **maksimal dua** perilaku yang relevan.
+2. Pada polling TrainLive, pilih **maksimal dua** perilaku yang relevan.
 3. Klik **Kirim Jawaban** sebelum batas waktu (konten awal: 45 detik).
 4. Polling ini dirancang anonim pada level penyimpanan respons; tidak berarti pengguna boleh mengirim informasi rahasia.
 
@@ -238,14 +238,14 @@ Alat tersebut mengaktifkan kelas terjadwal, menugaskan fasilitator, dan menerbit
 |---|---|---|
 | 08.30–09.00 | Pemeriksaan awal panitia | Cek kesehatan sistem, akses host, kode kelas dan koneksi peserta |
 | 09.00–09.20 | Pembukaan | Peserta bergabung; **Pre-Test** dibuka (5 menit); pertanyaan chat terbuka |
-| 09.20–10.00 | The Customer Trust Challenge | Polling Trust Breaker, diskusi, mulai LK1 |
+| 09.20–10.00 | The TrainLive Challenge | Polling Trust Breaker, diskusi, mulai LK1 |
 | 10.00–10.15 | Istirahat | Pastikan draf tersimpan |
 | 10.15–11.25 | Regulatory Masterclass | RF1–RF4; lakukan Reveal; **LK2** otomatis terbentuk |
 | 11.25–12.15 | Fair Treatment in Action | Script Clinic SC1–SC2, LK3 |
 | 12.15–13.15 | Istirahat | Tidak perlu membuka item baru |
 | 13.15–14.15 | Consumer Protection Self-Assessment | Kuis M4Q1 dan LK4 |
-| 14.15–15.05 | Customer Trust Incident Simulation | Kasus K1–K4 dan pembahasan |
-| 15.05–15.35 | Customer Trust Action Plan | LK5: 3–5 inisiatif 30 hari |
+| 14.15–15.05 | TrainLive Incident Simulation | Kasus K1–K4 dan pembahasan |
+| 15.05–15.35 | TrainLive Action Plan | LK5: 3–5 inisiatif 30 hari |
 | 15.35–16.00 | Penutup | Post-Test (5 menit), evaluasi, Top 10, ringkasan hasil |
 
 *Rundown bersifat panduan operasional berdasarkan struktur konten awal; fasilitator tetap mengikuti alokasi slide dan instruksi program yang disepakati. Waktu pra-sesi 08.30–09.00 merupakan rekomendasi panitia, bukan jadwal yang dipaksakan oleh aplikasi.*

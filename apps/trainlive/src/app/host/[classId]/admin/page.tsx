@@ -10,9 +10,9 @@ export default function AdminClassPage(){
  const [mode,setMode]=useState<Mode>('checking'),[token,setToken]=useState('');
  const [authRetry,setAuthRetry]=useState(0);
  const [allowed,setAllowed]=useState(false),[busy,setBusy]=useState(false);
- const [name,setName]=useState('Customer Trust Challenge'),[batch,setBatch]=useState(''),[date,setDate]=useState('');
+ const [name,setName]=useState('TrainLive'),[batch,setBatch]=useState(''),[date,setDate]=useState('');
  const [clientName,setClientName]=useState('PT Bank Pembangunan Daerah Sulawesi Tengah');
- const [trainingTitle,setTrainingTitle]=useState('Customer Trust Challenge');
+ const [trainingTitle,setTrainingTitle]=useState('TrainLive');
  const [currentClient,setCurrentClient]=useState('');
  const [currentTitle,setCurrentTitle]=useState('');
  const [brandingSaved,setBrandingSaved]=useState(false);

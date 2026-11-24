@@ -21,13 +21,22 @@ try {
   [process.env.TRAINLIVE_CONTENT_VERSION?Number(process.env.TRAINLIVE_CONTENT_VERSION):null]
  )).rows[0];
  if(!v) throw new Error('Seed must be published first');
+ const hasTrainingTitle=(await db.query("SELECT 1 FROM information_schema.columns WHERE table_schema='trainlive' AND table_name='class_session' AND column_name='training_title'")).rowCount>0;
+ const className=name||'TrainLive '+batch;
+ const trimmedName=name?.trim()||'';
+ const trainingTitle=trimmedName.length>=3&&trimmedName.length<=160&&!/[\x00-\x1F\x7F<>]/.test(trimmedName)?trimmedName:'TrainLive';
  let row;
  for(let i=0;i<8;i++){
    await db.query('SAVEPOINT code_attempt');
    try {
      row=(await db.query(
-       "INSERT INTO trainlive.class_session(program_id,content_version_id,name,batch_no,start_at,end_at,timezone,join_code,join_open_from,join_open_until,capacity) VALUES($1,$2,$3,$4,$5,$6,'Asia/Makassar',$7,$8,$9,$10) RETURNING id,join_code",
-       [v.program_id,v.version_id,name||'Customer Trust Challenge '+batch,batch,start,end,code(),
+       hasTrainingTitle
+         ? "INSERT INTO trainlive.class_session(program_id,content_version_id,name,batch_no,start_at,end_at,timezone,join_code,join_open_from,join_open_until,capacity,training_title) VALUES($1,$2,$3,$4,$5,$6,'Asia/Makassar',$7,$8,$9,$10,$11) RETURNING id,join_code"
+         : "INSERT INTO trainlive.class_session(program_id,content_version_id,name,batch_no,start_at,end_at,timezone,join_code,join_open_from,join_open_until,capacity) VALUES($1,$2,$3,$4,$5,$6,'Asia/Makassar',$7,$8,$9,$10) RETURNING id,join_code",
+       hasTrainingTitle
+         ? [v.program_id,v.version_id,className,batch,start,end,code(),
+            new Date(start.getTime()-86400000),new Date(end.getTime()+86400000),capacity,trainingTitle]
+         : [v.program_id,v.version_id,className,batch,start,end,code(),
         new Date(start.getTime()-86400000),new Date(end.getTime()+86400000),capacity]
      )).rows[0];
      await db.query('RELEASE SAVEPOINT code_attempt');

@@ -270,14 +270,14 @@ jobs:
           d="$(TZ=Asia/Makassar date +%F)"
           denied="$(curl -s -o /dev/null -w '%{http_code}' \
             -H "Authorization: Bearer $staff_token" -H "Content-Type: application/json" \
-            --data "{\"name\":\"Customer Trust CI\",\"batch\":\"NEW-CI\",\"date\":\"$d\"}" \
+            --data "{\"name\":\"TrainLive CI\",\"batch\":\"NEW-CI\",\"date\":\"$d\"}" \
             "http://localhost:3335/api/class/$a_id/admin")"
           test "$denied" = "403"
           node tools/trainlive/promote-admin.mjs "$a_id" staff@example.invalid APPROVE-TRAINLIVE-SUPER-ADMIN
           curl -fsS -H "Authorization: Bearer $staff_token" \
             "http://localhost:3335/api/class/$a_id/admin" | jq -e '.canCreate==true'
           curl -fsS -H "Authorization: Bearer $staff_token" -H "Content-Type: application/json" \
-            --data "{\"name\":\"Customer Trust CI\",\"batch\":\"NEW-CI\",\"date\":\"$d\"}" \
+            --data "{\"name\":\"TrainLive CI\",\"batch\":\"NEW-CI\",\"date\":\"$d\"}" \
             "http://localhost:3335/api/class/$a_id/admin" > /tmp/trainlive-created-class.json
           created_id="$(jq -r '.classId' /tmp/trainlive-created-class.json)"
           test -n "$created_id" && test "$created_id" != "$a_id"

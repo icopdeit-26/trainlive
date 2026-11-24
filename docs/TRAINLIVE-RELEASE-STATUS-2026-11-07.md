@@ -1,6 +1,6 @@
 # TrainLive — catatan rilis non-Vercel (7 November 2026)
 
-Source of truth: [CustomerTrust](https://github.com/elanghaqeem-hash/CustomerTrust).
+Source of truth: [TrainLive](https://github.com/elanghaqeem-hash/CustomerTrust).
 
 ## Status terverifikasi
 

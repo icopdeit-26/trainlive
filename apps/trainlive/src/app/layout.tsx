@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import './globals.css';
 export const metadata:Metadata={
- title:'TrainLive | Customer Trust Challenge',
+ title:'TrainLive | Platform Training Interaktif',
  description:'Kuis, polling, lembar kerja dan pembelajaran interaktif untuk peserta training.',
  robots:{index:false,follow:false}
 };

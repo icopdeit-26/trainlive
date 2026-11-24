@@ -4,7 +4,7 @@
 
 ## Implemented scope
 
-The TrainLive application already has 'organization -> program -> published content_version -> class_session' and class-scoped participant data. LMS P0 introduces tenant-scoped draft course and module catalog tables through \`db/migrations/016_lms_catalog.sql\`. They do **not** modify existing class snapshots, published Customer Trust Challenge materials or participant scores.
+The TrainLive application already has 'organization -> program -> published content_version -> class_session' and class-scoped participant data. LMS P0 introduces tenant-scoped draft course and module catalog tables through \`db/migrations/016_lms_catalog.sql\`. They do **not** modify existing class snapshots, published TrainLive materials or participant scores.
 
 Authorized Super Admin workflow (after migrations 001–016, seed, production identity and verified runtime database):
 1. Log in via the existing /admin/login SSO + MFA and open the authorized class.

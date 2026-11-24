@@ -1,9 +1,9 @@
-# AGENTS.md — CustomerTrust
+# AGENTS.md — TrainLive
 
 ## Source of truth
 - Repository: `elanghaqeem-hash/CustomerTrust`
 - Default integration branch: `main`
-- All substantive CustomerTrust project file changes requested in ChatGPT must be reflected in this repository, not left only in chat, whenever the connected GitHub tools support the required file operations.
+- All substantive TrainLive project file changes requested in ChatGPT must be reflected in this repository, not left only in chat, whenever the connected GitHub tools support the required file operations.
 
 ## Required workflow on every project-file change
 1. **Sync / inspect**: Confirm the repository and default branch, read latest versions of target files, and inspect related dependencies before editing.
@@ -16,7 +16,7 @@
 ## Chat / GitHub boundary
 - Chat messages, generated images, presentation outputs, and files are **not automatically mirrored** by GitHub simply because they appear in the conversation. GitHub synchronization requires an actual connector write for each deliverable.
 - When a change produces a document, image, slide, or binary asset, upload the actual verified artifact using a supported file workflow; do not commit an empty placeholder or claim upload if the connector cannot write it.
-- These instructions govern subsequent CustomerTrust work when the agent can access and modify this repository; they do not install a persistent webhook or autonomous background synchronization.
+- These instructions govern subsequent TrainLive work when the agent can access and modify this repository; they do not install a persistent webhook or autonomous background synchronization.
 
 ## Safety and quality
 - Never commit secrets, credentials, tokens, personal data, or environment files.

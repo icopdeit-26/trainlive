@@ -1,4 +1,4 @@
-# CustomerTrust / TrainLive
+# TrainLive
 
 Repository utama: https://github.com/elanghaqeem-hash/CustomerTrust (branch main).
 Vercel production: https://ct-kohl.vercel.app/ (project ct, team collman).

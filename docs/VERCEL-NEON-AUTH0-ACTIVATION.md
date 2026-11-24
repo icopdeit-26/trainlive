@@ -25,7 +25,7 @@ Enable backup/PITR and a restore strategy appropriate to participant data.
 
 From Neon Connect take the owner DIRECT connection string, not pooled, and
 store privately on the trusted operator workstation as DATABASE_URL_ADMIN.
-Run the following from CustomerTrust repository root:
+Run the following from TrainLive repository root:
 
 ~~~bash
 npm ci --prefix tools/trainlive

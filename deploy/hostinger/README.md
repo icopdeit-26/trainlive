@@ -97,7 +97,7 @@ The guarded bootstrap:
    (currently `012_class_close_guard.sql`) in lexical order.
 4. Provisions a separate `trainlive_web` LOGIN role that can switch only into
    `trainlive_app` for restricted Row-Level Security access.
-5. Validates and seeds immutable Customer Trust Challenge v1 content.
+5. Validates and seeds immutable TrainLive v1 content.
 6. Builds/starts Next.js and Caddy. Caddy obtains TLS certificates after DNS
    points to the VPS and HTTP/HTTPS ingress is reachable.
 
