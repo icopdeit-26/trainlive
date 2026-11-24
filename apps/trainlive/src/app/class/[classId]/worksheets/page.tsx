@@ -110,6 +110,41 @@ function SidebarHelpIllustration(){
  );
 }
 
+function ChecklistIcon({fieldId}:{fieldId:string}){
+ const id=fieldId.toLowerCase();
+ if(id==='c1'){
+  return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><ellipse cx="10" cy="7" rx="6" ry="2.5"/><path d="M4 7v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5V7"/><path d="M4 12v5c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-5"/><path d="M16 11.5c2.3.3 4 1.2 4 2.2v4c0 1.1-1.7 2-4 2.2"/></svg>;
+ }
+ if(id==='c2'){
+  return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 3v18M5 21h14M6 7h12"/><path d="M6 7 3 13a3 3 0 0 0 6 0L6 7Z"/><path d="M18 7l-3 6a3 3 0 0 0 6 0l-3-6Z"/></svg>;
+ }
+ if(id==='c3'){
+  return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2 1.2-4.2A8 8 0 1 1 21 12Z"/><circle cx="9.5" cy="12" r="1" fill="currentColor"/><circle cx="13" cy="12" r="1" fill="currentColor"/><circle cx="16.5" cy="12" r="1" fill="currentColor"/></svg>;
+ }
+ if(id==='c4'){
+  return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="3.5"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.5a3.5 3.5 0 0 1 0 7"/></svg>;
+ }
+ if(id==='c5'){
+  return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><polyline points="9 14 11 16 15 12"/></svg>;
+ }
+ if(id==='c6'){
+  return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>;
+ }
+ if(id==='c7'){
+  return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><polyline points="9 12 11 14 15 10"/></svg>;
+ }
+ if(id==='c8'){
+  return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>;
+ }
+ if(id==='c9'){
+  return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/><path d="M8 14h2M14 14h2M8 18h2M14 18h2"/></svg>;
+ }
+ if(id==='c10'){
+  return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><ellipse cx="12" cy="5" rx="7" ry="2.8"/><path d="M5 5v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8V5"/><path d="M5 11v6c0 1.5 3.1 2.8 7 2.8s7-1.3 7-2.8v-6"/></svg>;
+ }
+ return <svg className="h-[19px] w-[19px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.5 11 15 16 9.5"/></svg>;
+}
+
 function FieldIcon({fieldId,fieldType}:{fieldId:string;fieldType:string}){
  const id=fieldId.toLowerCase();
  if(id.includes('kelompok')||id.includes('unit')||id.includes('group')){
@@ -237,11 +272,16 @@ export default function Worksheets(){
  function renderField(f:Field,value:unknown,onChange:(v:unknown)=>void,prefix:string,inline=false){
   const key=prefix+'-'+f.id;
   if(f.type==='checkbox'){
+   const isChecked=value===true;
+   const isLocked=current?.status==='submitted';
    return (
-    <label key={key} className={'worksheet-option '+(value===true?'is-selected':'')}>
-     <input type="checkbox" className="worksheet-option-checkbox" checked={value===true}
-      onChange={e=>onChange(e.target.checked)} disabled={current?.status==='submitted'}/>
-     <span className="worksheet-option-label">{f.label}</span>
+    <label key={key} className={'ws-check-row'+(isChecked?' is-checked':'')+(isLocked?' is-disabled':'')}>
+     <input type="checkbox" className="ws-check-input" checked={isChecked}
+      onChange={e=>onChange(e.target.checked)} disabled={isLocked}/>
+     <span className="ws-check-pill">
+      <span className="ws-check-icon"><ChecklistIcon fieldId={f.id}/></span>
+      <span className="min-w-0 flex-1">{f.label}</span>
+     </span>
     </label>
    );
   }
@@ -635,7 +675,7 @@ export default function Worksheets(){
               )}
              </>
             ):(
-             <div className={current.ws_key==='LK4'?'':'space-y-4'}>
+             <div className={current.ws_key==='LK4'?'':current.ws_key==='LK3'?'space-y-2.5':'space-y-4'}>
               {(current.payload.fields||[]).map(f=>renderField(f,data[f.id],v=>update(current.id,f.id,v),current.ws_key,current.ws_key==='LK4'))}
              </div>
             )}
