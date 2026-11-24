@@ -182,7 +182,7 @@ export default function HostPage(){
    </section>}
    {loginMode==='blocked'&&<section role="alert" className="mb-6 rounded-2xl border border-amber-200 bg-amber-50 p-5 text-amber-950">
     <h2 className="text-lg font-extrabold">SSO/MFA fasilitator belum aktif</h2>
-    <p className="mt-2 text-sm leading-relaxed">Akses staf belum tersedia di lingkungan deployment ini. Administrator perlu memeriksa konfigurasi penyedia identitas, variabel Vercel untuk lingkungan yang digunakan, dan deployment terbaru. Login tanpa MFA tetap dinonaktifkan.</p>
+    <p className="mt-2 text-sm leading-relaxed">Akses staf belum tersedia di lingkungan deployment ini. Administrator perlu memeriksa konfigurasi penyedia identitas, variabel lingkungan server yang digunakan, dan deployment terbaru. Login tanpa MFA tetap dinonaktifkan.</p>
     <div className="mt-4 flex flex-wrap gap-2">
      <button type="button" className="min-h-11 rounded-xl bg-teal px-4 text-sm font-bold text-white" disabled={ssoCheck==='checking'} onClick={()=>void checkSSO()}>{ssoCheck==='checking'?'Memeriksa…':'Periksa koneksi SSO'}</button>
      <a className="inline-flex min-h-11 items-center rounded-xl border border-amber-300 bg-white px-4 text-sm font-bold text-amber-950" href="/admin/login">Login administrator</a>
@@ -197,7 +197,7 @@ export default function HostPage(){
    </div>}
    {ssoCheck!=='idle'&&ssoCheck!=='checking'&&<p role="status" className="mb-5 rounded-xl border border-slate-200 bg-white p-4 text-sm leading-relaxed text-slate-700">
     {ssoCheck==='provider_reachable'?'Koneksi ke penyedia SSO berhasil. Silakan masuk menggunakan SSO + MFA. Keberhasilan login dan otorisasi kelas tetap perlu diverifikasi.':
-     ssoCheck==='configuration_required'?'Konfigurasi SSO untuk lingkungan ini belum lengkap. Administrator perlu memeriksa variabel identitas di Vercel.':
+     ssoCheck==='configuration_required'?'Konfigurasi SSO untuk lingkungan ini belum lengkap. Administrator perlu memeriksa variabel identitas pada server.':
      ssoCheck==='provider_unreachable'?'Konfigurasi SSO terdeteksi, tetapi metadata penyedia identitas belum dapat diakses dari server. Periksa koneksi penyedia dan coba kembali.':
      ssoCheck==='origin_mismatch'?'Alamat aplikasi tidak sesuai dengan domain SSO yang dikonfigurasi. Gunakan domain produksi TrainLive.':
      ssoCheck==='invalid_class'?'ID kelas tidak valid. Gunakan tautan dengan ID kelas lengkap.':

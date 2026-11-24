@@ -1,6 +1,30 @@
 # Automatic public HTTPS requires DNS A record and inbound TCP 80/443.
-# Caddy sanitizes untrusted X-Forwarded-For headers by default.
+# Caddy strips untrusted X-Forwarded-For headers by default and terminates TLS.
 {$TRAINLIVE_DOMAIN} {
   encode zstd gzip
-  reverse_proxy app:3000
+
+  request_body {
+    max_size 2MB
+  }
+
+  header {
+    -Server
+  }
+
+  log {
+    output stdout
+    format json
+  }
+
+  reverse_proxy app:3000 {
+    header_up Host {host}
+    header_up X-Forwarded-Host {host}
+    header_up X-Forwarded-Proto https
+    header_up X-Real-IP {remote_host}
+
+    transport http {
+      dial_timeout 5s
+      response_header_timeout 30s
+    }
+  }
 }

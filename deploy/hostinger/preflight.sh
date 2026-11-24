@@ -20,14 +20,17 @@ command -v curl >/dev/null || die "Install curl"
 permission="$(stat -c %a "$env_file")"
 [[ "$permission" =~ ^[0-7]{3,4}$ ]] || die "Cannot evaluate permissions on hostinger.env"
 (( (8#$permission & 077) == 0 )) || die "Restrict hostinger.env permissions: chmod 600 (or 400)"
-read_var() { sed -n "s/^$1=//p" "$env_file" | tail -n 1; }
+read_var() { sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d '\r'; }
 owner="$(read_var POSTGRES_PASSWORD)"
 runtime="$(read_var TRAINLIVE_APP_DB_PASSWORD)"
 jwt="$(read_var TRAINLIVE_JWT_SECRET)"
 domain="$(read_var TRAINLIVE_DOMAIN)"
 issuer="$(read_var TRAINLIVE_OIDC_ISSUER)"
 client="$(read_var TRAINLIVE_OIDC_CLIENT_ID)"
+client_secret="$(read_var TRAINLIVE_OIDC_CLIENT_SECRET)"
+token_auth="$(read_var TRAINLIVE_OIDC_TOKEN_AUTH)"
 domains="$(read_var TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS)"
+pool_max="$(read_var TRAINLIVE_DB_POOL_MAX)"
 [[ "$owner" =~ ^[0-9a-f]{64}$ && "$runtime" =~ ^[0-9a-f]{64}$ && "$owner" != "$runtime" ]] ||
  die "Set two different 64-hex PostgreSQL passwords with openssl rand -hex 32"
 [[ "$jwt" =~ ^[0-9a-f]{64}$ && "$jwt" != "$owner" && "$jwt" != "$runtime" ]] ||
@@ -40,6 +43,17 @@ domains="$(read_var TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS)"
  die "Configure a real HTTPS OIDC issuer, client ID and approved email domains"
 [[ "$domains" =~ ^[a-z0-9.-]+(\.[a-z]{2,})(,[a-z0-9.-]+(\.[a-z]{2,}))*$ ]] ||
  die "Allowed email domains must be a comma-separated list of real domains"
+issuer_no_slash="${issuer%/}"
+if [[ "$issuer_no_slash" == *.auth0.com && -z "$client_secret" ]]; then
+ die "Auth0 Regular Web Applications require TRAINLIVE_OIDC_CLIENT_SECRET"
+fi
+if [[ -n "$token_auth" && "$token_auth" != "client_secret_post" && "$token_auth" != "client_secret_basic" ]]; then
+ die "TRAINLIVE_OIDC_TOKEN_AUTH must be client_secret_post or client_secret_basic"
+fi
+if [[ -n "$pool_max" ]]; then
+ [[ "$pool_max" =~ ^[0-9]+$ ]] && (( pool_max >= 1 && pool_max <= 50 )) ||
+  die "TRAINLIVE_DB_POOL_MAX must be an integer between 1 and 50"
+fi
 (
  cd "$repo_root"
  docker compose --env-file "$env_file" -f "$script_dir/compose.yaml" config --quiet >/dev/null
@@ -48,7 +62,13 @@ note "Secrets, DNS hostname, SSO field shape and Compose configuration are valid
 [[ -d /proc ]] && command -v free >/dev/null && {
  ram_mb="$(free -m | awk '/^Mem:/ {print $2}')"
  if [[ "$ram_mb" =~ ^[0-9]+$ ]] && (( ram_mb < 4096 )); then
-  note "WARNING: Under 4 GiB RAM; verify memory sizing before load testing"
+  note "WARNING: Under 4 GiB RAM (${ram_mb} MiB); configure swap and verify memory sizing before load testing"
+ fi
+}
+command -v df >/dev/null && {
+ free_mb="$(df -Pm "$repo_root" | awk 'NR==2 {print $4}')"
+ if [[ "$free_mb" =~ ^[0-9]+$ ]] && (( free_mb < 5120 )); then
+  note "WARNING: Under 5 GiB free disk (${free_mb} MiB); ensure space for container images, PostgreSQL WAL and backups"
  fi
 }
 if [[ "$check_dns" == true ]]; then
@@ -59,7 +79,7 @@ if [[ "$check_dns" == true ]]; then
  if [[ -n "$expected" && "$resolved" != "$expected" ]]; then
   die "DNS does not resolve to the approved VPS IPv4"
  fi
- note "Domain DNS resolves. Independently confirm it points to YOUR VPS, not another server"
+ note "Domain DNS resolves to $resolved. Independently confirm it points to YOUR VPS, not another server"
 fi
-note "PASS: safe to begin FIRST-TIME bootstrap only on a new empty database volume"
-note "This is not a production go-live certificate; browser MFA, restore, UAT and privacy approval remain mandatory"
+note "PASS: environment, secrets and Compose configuration satisfy Hostinger preflight checks"
+note "This is not a production go-live certificate; browser MFA, restore drill, UAT and privacy approval remain mandatory"

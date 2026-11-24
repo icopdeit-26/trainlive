@@ -166,6 +166,7 @@ jobs:
           bash -n deploy/hostinger/preflight.sh
           bash -n deploy/hostinger/restore-drill.sh
           bash -n deploy/hostinger/smoke.sh
+          bash -n deploy/hostinger/upgrade.sh
           node --check tools/trainlive/assign-staff.mjs
           docker compose --env-file deploy/hostinger/hostinger.env.example \
             -f deploy/hostinger/compose.yaml config --quiet

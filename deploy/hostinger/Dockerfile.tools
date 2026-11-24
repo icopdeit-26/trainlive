@@ -4,6 +4,7 @@ WORKDIR /workspace
 COPY tools/trainlive/package*.json ./tools/trainlive/
 RUN npm install --prefix tools/trainlive --omit=dev --no-audit --no-fund
 COPY tools/trainlive/ ./tools/trainlive/
+COPY db/migrations/ ./db/migrations/
 COPY seed/ ./seed/
 USER node
 ENTRYPOINT ["node"]

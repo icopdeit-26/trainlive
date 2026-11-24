@@ -93,11 +93,11 @@ The guarded bootstrap:
 
 1. Confirms secrets/SSO inputs and brings up private PostgreSQL.
 2. Refuses to reapply migrations if the schema already exists, protecting data.
-3. Applies `db/migrations/001_*.sql` through the latest numbered SQL migration
-   (currently `012_class_close_guard.sql`) in lexical order.
+3. Applies all numbered SQL migrations (`db/migrations/001_*.sql` through latest) via `tools/trainlive/db-setup.mjs migrate`, recording SHA-256 checksums in `trainlive_meta.schema_migration`.
+   (tracked safely for future upgrades via `deploy/hostinger/upgrade.sh`).
 4. Provisions a separate `trainlive_web` LOGIN role that can switch only into
    `trainlive_app` for restricted Row-Level Security access.
-5. Validates and seeds immutable TrainLive v1 content.
+5. Validates and seeds all immutable TrainLive content versions (`v1`, `v2`, ...) and verifies the restricted runtime login (`db-setup.mjs verify`).
 6. Builds/starts Next.js and Caddy. Caddy obtains TLS certificates after DNS
    points to the VPS and HTTP/HTTPS ingress is reachable.
 
@@ -175,7 +175,40 @@ OIDC yang perlu didaftarkan tetap `https://trainlive.seraya.id/api/auth/staff/ca
   concurrent production users without capacity evidence and monitoring.
 - Complete OJK/PDP data residency review and participant privacy documentation.
 
-## 5. Operations, backups and rollback
+## 5. Operations, upgrades, backups and rollback
+
+### Hostinger KVM VPS hardening baseline (Ubuntu 24.04)
+
+```bash
+# 1. Firewall: allow SSH, HTTP (ACME redirect) and HTTPS only.
+sudo ufw default deny incoming
+sudo ufw default allow outgoing
+sudo ufw allow 22/tcp
+sudo ufw allow 80/tcp
+sudo ufw allow 443/tcp
+sudo ufw allow 443/udp
+sudo ufw enable
+
+# 2. Optional 2 GiB swapfile (recommended on 2-4 GiB KVM plans):
+sudo fallocate -l 2G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+
+# 3. Schedule daily verified backups (02:00 UTC / 10:00 WITA):
+(crontab -l 2>/dev/null; echo "0 2 * * * /bin/bash $PWD/deploy/hostinger/backup.sh >> $HOME/trainlive-backups/backup.log 2>&1") | crontab -
+```
+
+### Safe production upgrades (existing database)
+
+Never re-run `bootstrap.sh` on an existing database. Use `upgrade.sh` (creates a verified pre-upgrade backup, checks migration SHA-256 checksums, applies pending migrations, syncs seeds, rebuilds containers and runs `smoke.sh`):
+
+```bash
+git fetch origin
+git checkout main
+git pull --ff-only origin main
+bash deploy/hostinger/upgrade.sh
+```
+
+### Manual backup, restore drill and logs
 
 ```bash
 bash deploy/hostinger/backup.sh

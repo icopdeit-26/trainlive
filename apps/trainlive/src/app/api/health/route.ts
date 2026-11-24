@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { transaction } from '@/lib/db';
+import { LMS_ENABLED } from '@/lib/lms-flags';
 import { staffOIDCConfig } from '@/lib/staff-oidc';
 
 export const runtime = 'nodejs';
@@ -26,7 +27,7 @@ export async function GET() {
     const checks = await transaction(null, async db => {
       const result = await db.query<{
         result:{ready:boolean;runtime_role_ok:boolean;rls_ok:boolean;seed_ok:boolean;schema_ok:boolean};
-        multiclass_limiter_ready:boolean
+        runtime_procedures_ready:boolean
       }>(`SELECT trainlive.production_preflight() AS result,
                 to_regprocedure('trainlive.allow_join_attempt(text,text)') IS NOT NULL
                 AND to_regprocedure('trainlive.admin_create_class(uuid,text,text,date,text)') IS NOT NULL
@@ -34,13 +35,19 @@ export async function GET() {
                 AND to_regprocedure('trainlive.resolve_super_admin_oidc(text,text,text)') IS NOT NULL
                 AND to_regprocedure('trainlive.manage_class(text)') IS NOT NULL
                 AND to_regprocedure('trainlive.lock_live_class_for_response()') IS NOT NULL
-                  AS multiclass_limiter_ready`);
+                AND to_regprocedure('trainlive.public_class_branding(text)') IS NOT NULL
+                AND to_regprocedure('trainlive.admin_update_class_branding(uuid,text,text)') IS NOT NULL
+                AND (NOT $1::boolean OR (
+                  to_regprocedure('trainlive.lms_admin_catalog(uuid)') IS NOT NULL
+                  AND to_regprocedure('trainlive.lms_learner_catalog(uuid)') IS NOT NULL
+                ))
+                  AS runtime_procedures_ready`, [LMS_ENABLED]);
       const row=result.rows[0];
       if(!row)return undefined;
       return {
         ...row.result,
-        ready:row.result.ready&&row.multiclass_limiter_ready,
-        schema_ok:row.result.schema_ok&&row.multiclass_limiter_ready
+        ready:row.result.ready&&row.runtime_procedures_ready,
+        schema_ok:row.result.schema_ok&&row.runtime_procedures_ready
       };
     });
     // Do not expose role names, SQL errors, database URLs or participant data.

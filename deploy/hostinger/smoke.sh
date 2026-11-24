@@ -6,12 +6,22 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 env_file="${TRAINLIVE_HOSTINGER_ENV:-$script_dir/hostinger.env}"
 [[ -f "$env_file" ]] || { echo "NO-GO: private hostinger.env not found" >&2; exit 1; }
 command -v curl >/dev/null || { echo "NO-GO: curl missing" >&2; exit 1; }
-domain="$(sed -n 's/^TRAINLIVE_DOMAIN=//p' "$env_file" | tail -n 1)"
+domain="$(sed -n 's/^TRAINLIVE_DOMAIN=//p' "$env_file" | tail -n 1 | tr -d '\r')"
 [[ "$domain" =~ ^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$ && "$domain" != *example* ]] ||
  { echo "NO-GO: invalid production hostname" >&2; exit 1; }
 base="https://$domain"
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
+
+# Verify HTTP redirects to HTTPS.
+http_code="$(curl --silent --show-error --max-time 15 --output /dev/null \
+ --dump-header "$tmp/http-headers" --write-out '%{http_code}' "http://$domain/")" ||
+ { echo "NO-GO: public HTTP port 80 is unreachable" >&2; exit 1; }
+[[ "$http_code" == 301 || "$http_code" == 308 ]] ||
+ { echo "NO-GO: expected HTTP->HTTPS redirect (301/308), got HTTP $http_code" >&2; exit 1; }
+grep -qi "^location:[[:space:]]*https://$domain" "$tmp/http-headers" ||
+ { echo "NO-GO: HTTP redirect does not target https://$domain" >&2; exit 1; }
+
 # curl verifies the certificate and DNS by default. Do not use -k.
 root_code="$(curl --silent --show-error --max-time 20 --output "$tmp/root" \
  --dump-header "$tmp/headers" --write-out '%{http_code}' "$base/")" ||
@@ -20,8 +30,22 @@ root_code="$(curl --silent --show-error --max-time 20 --output "$tmp/root" \
 grep -q 'TrainLive' "$tmp/root" || { echo "NO-GO: root is not the TrainLive UI" >&2; exit 1; }
 grep -qi '^content-security-policy:' "$tmp/headers" ||
  { echo "NO-GO: Content Security Policy missing" >&2; exit 1; }
-grep -qi '^x-frame-options: DENY' "$tmp/headers" ||
+grep -qi '^strict-transport-security:' "$tmp/headers" ||
+ { echo "NO-GO: Strict-Transport-Security (HSTS) missing" >&2; exit 1; }
+grep -qi '^x-content-type-options:[[:space:]]*nosniff' "$tmp/headers" ||
+ { echo "NO-GO: X-Content-Type-Options nosniff missing" >&2; exit 1; }
+grep -qi '^x-frame-options:[[:space:]]*DENY' "$tmp/headers" ||
  { echo "NO-GO: clickjacking protection missing" >&2; exit 1; }
+
+# Standalone Super Admin login route must render cleanly.
+admin_code="$(curl --silent --show-error --max-time 20 --output "$tmp/admin" \
+ --write-out '%{http_code}' "$base/admin/login")" ||
+ { echo "NO-GO: /admin/login unreachable" >&2; exit 1; }
+[[ "$admin_code" == 200 ]] || { echo "NO-GO: /admin/login HTTP $admin_code" >&2; exit 1; }
+grep -q 'Login Administrator' "$tmp/admin" ||
+ { echo "NO-GO: /admin/login did not render expected TrainLive administrator page" >&2; exit 1; }
+
+# Deep runtime health (DB role, RLS, migrations, seed and IdP configuration).
 code="$(curl --silent --show-error --max-time 20 --output "$tmp/health" \
  --dump-header "$tmp/health-headers" --write-out '%{http_code}' "$base/api/health")" ||
  { echo "NO-GO: health endpoint unreachable" >&2; exit 1; }
@@ -32,5 +56,5 @@ grep -Eq '"ready"[[:space:]]*:[[:space:]]*true' "$tmp/health" ||
  { echo "NO-GO: health response is not trainlive ready:true" >&2; exit 1; }
 grep -qi '^cache-control:.*no-store' "$tmp/health-headers" ||
  { echo "NO-GO: health endpoint must not be cached" >&2; exit 1; }
-echo "PASS: TrainLive HTTPS, frontend, security headers and technical health at $base"
-echo "Next: verify a real MFA staff login, 25-person browser UAT, backups and owner approval before granting bank access."
+echo "PASS: TrainLive HTTPS redirect, TLS, frontend, /admin/login, security headers and technical health at $base"
+echo "Next: verify a real MFA staff login/logout, 25-person browser UAT, backups and owner approval before granting participant access."

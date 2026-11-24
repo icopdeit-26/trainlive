@@ -3,6 +3,25 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    shm_size: 256m
+    stop_grace_period: 30s
+    pids_limit: 512
+    command:
+      - postgres
+      - -c
+      - max_connections=150
+      - -c
+      - shared_buffers=256MB
+      - -c
+      - effective_cache_size=768MB
+      - -c
+      - work_mem=4MB
+      - -c
+      - maintenance_work_mem=64MB
+      - -c
+      - checkpoint_completion_target=0.9
+      - -c
+      - log_min_duration_statement=1000
     logging:
       driver: json-file
       options:
@@ -29,7 +48,13 @@ services:
     build:
       context: ../..
       dockerfile: deploy/hostinger/Dockerfile
+      args:
+        NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED: ${NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED:-false}
     restart: unless-stopped
+    stop_grace_period: 30s
+    pids_limit: 256
+    cap_drop:
+      - ALL
     logging:
       driver: json-file
       options:
@@ -43,14 +68,18 @@ services:
       DATABASE_URL_APP: "postgresql://trainlive_web:${TRAINLIVE_APP_DB_PASSWORD:?Set TRAINLIVE_APP_DB_PASSWORD}@db:5432/trainlive"
       # PostgreSQL is only reachable on the internal private_db network.
       TRAINLIVE_DB_SSL: disable
+      TRAINLIVE_DB_POOL_MAX: ${TRAINLIVE_DB_POOL_MAX:-20}
       TRAINLIVE_JWT_SECRET: ${TRAINLIVE_JWT_SECRET:?Set TRAINLIVE_JWT_SECRET}
       TRAINLIVE_APP_ORIGIN: "https://${TRAINLIVE_DOMAIN:?Set TRAINLIVE_DOMAIN}"
       TRAINLIVE_TRUST_PROXY: caddy
       TRAINLIVE_OIDC_ISSUER: ${TRAINLIVE_OIDC_ISSUER:?Set TRAINLIVE_OIDC_ISSUER}
       TRAINLIVE_OIDC_CLIENT_ID: ${TRAINLIVE_OIDC_CLIENT_ID:?Set TRAINLIVE_OIDC_CLIENT_ID}
       TRAINLIVE_OIDC_CLIENT_SECRET: ${TRAINLIVE_OIDC_CLIENT_SECRET:-}
+      TRAINLIVE_OIDC_TOKEN_AUTH: ${TRAINLIVE_OIDC_TOKEN_AUTH:-client_secret_post}
       TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS: ${TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS:?Set approved staff domains}
       TRAINLIVE_OIDC_MFA_ACR: ${TRAINLIVE_OIDC_MFA_ACR:-}
+      TRAINLIVE_OIDC_ACR_VALUES: ${TRAINLIVE_OIDC_ACR_VALUES:-}
+      TRAINLIVE_OIDC_REQUEST_AMR: ${TRAINLIVE_OIDC_REQUEST_AMR:-false}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
       interval: 30s
@@ -66,6 +95,12 @@ services:
   proxy:
     image: caddy:2-alpine
     restart: unless-stopped
+    stop_grace_period: 15s
+    pids_limit: 256
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE
     logging:
       driver: json-file
       options:
@@ -98,6 +133,9 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL_ADMIN: "postgresql://trainlive_owner:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/trainlive"
+      DATABASE_URL_APP: "postgresql://trainlive_web:${TRAINLIVE_APP_DB_PASSWORD:?Set TRAINLIVE_APP_DB_PASSWORD}@db:5432/trainlive"
+      # PostgreSQL is only reachable on the internal private_db network.
+      TRAINLIVE_DB_SSL: disable
     networks:
       - private_db
     security_opt:

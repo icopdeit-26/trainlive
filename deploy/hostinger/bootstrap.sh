@@ -17,13 +17,14 @@ fi
 chmod 600 "$env_file"
 # Operator environment/Compose validation must PASS before writing any data.
 bash "$script_dir/preflight.sh"
-read_var() { sed -n "s/^$1=//p" "$env_file" | tail -n 1; }
+read_var() { sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d '\r'; }
 db_owner_pass="$(read_var POSTGRES_PASSWORD)"
 db_app_pass="$(read_var TRAINLIVE_APP_DB_PASSWORD)"
 jwt_secret="$(read_var TRAINLIVE_JWT_SECRET)"
 issuer="$(read_var TRAINLIVE_OIDC_ISSUER)"
 client_id="$(read_var TRAINLIVE_OIDC_CLIENT_ID)"
 domains="$(read_var TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS)"
+domain="$(read_var TRAINLIVE_DOMAIN)"
 if [[ ! "$db_owner_pass" =~ ^[0-9a-f]{64}$ ||
       ! "$db_app_pass" =~ ^[0-9a-f]{64}$ ||
       "$db_owner_pass" == "$db_app_pass" ]]; then
@@ -47,22 +48,43 @@ for i in $(seq 1 30); do
   sleep 2
 done
 compose exec -T db pg_isready -U trainlive_owner -d trainlive >/dev/null
-schema_exists="$(compose exec -T db psql -X -At -U trainlive_owner -d trainlive -c   "SELECT to_regclass('trainlive.organization') IS NOT NULL" | tr -d '\r')"
+schema_exists="$(compose exec -T db psql -X -At -U trainlive_owner -d trainlive -c "SELECT to_regclass('trainlive.organization') IS NOT NULL" | tr -d '\r')"
 if [[ "$schema_exists" != "f" ]]; then
-  echo "Database is already initialized/partial. Stop: do not replay non-idempotent migrations." >&2
-  echo "Use a DBA-reviewed migration/restore plan instead." >&2
+  echo "Database is already initialized/partial. Stop: do not replay first-time bootstrap." >&2
+  echo "For ongoing releases on an existing database, use bash deploy/hostinger/upgrade.sh." >&2
   exit 1
 fi
 
-for migration in "$repo_root"/db/migrations/[0-9][0-9][0-9]_*.sql; do
-  echo "Applying $(basename "$migration")"
-  compose exec -T db psql -X -v ON_ERROR_STOP=1 -U trainlive_owner -d trainlive < "$migration"
-done
-# This environment variable is scoped to the single maintenance command.
-compose exec -T -e TRAINLIVE_APP_DB_PASSWORD="$db_app_pass" db sh -c   'exec psql -X -v ON_ERROR_STOP=1 -v "app_password=$TRAINLIVE_APP_DB_PASSWORD" -U trainlive_owner -d trainlive'   < "$script_dir/create-runtime-role.sql"
+# Build maintenance tooling first so migrations are tracked with SHA-256 checksums.
+compose build tools
+compose run --rm tools tools/trainlive/db-setup.mjs migrate
+
+# Create restricted non-owner runtime login scoped to the single command.
+compose exec -T -e TRAINLIVE_APP_DB_PASSWORD="$db_app_pass" db sh -c \
+  'exec psql -X -v ON_ERROR_STOP=1 -v "app_password=$TRAINLIVE_APP_DB_PASSWORD" -U trainlive_owner -d trainlive' \
+  < "$script_dir/create-runtime-role.sql"
 unset db_owner_pass db_app_pass jwt_secret
-compose run --rm --build tools tools/trainlive/validate-seed.mjs
+
+compose run --rm tools tools/trainlive/validate-seed.mjs
 compose run --rm tools tools/trainlive/seed.mjs
+compose run --rm tools tools/trainlive/db-setup.mjs verify
+compose run --rm tools tools/trainlive/db-setup.mjs status
+
 compose up -d --build app proxy
-echo "Bootstrap complete. Check https://$(read_var TRAINLIVE_DOMAIN)/api/health (requires real OIDC config)."
-echo "DO NOT open registration until class creation, staff SSO/MFA and browser UAT pass."
+
+app_ready=false
+for i in $(seq 1 30); do
+  if compose exec -T app node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+    app_ready=true
+    break
+  fi
+  sleep 3
+done
+if [[ "$app_ready" != true ]]; then
+  echo "WARNING: app container did not report /api/health 200 within 90s. Inspect: docker compose --env-file $env_file -f $compose_file logs --tail=100 app" >&2
+  exit 1
+fi
+
+echo "Bootstrap complete and internal health verified. Run: bash deploy/hostinger/smoke.sh"
+echo "Public URL: https://${domain}/api/health"
+echo "DO NOT open participant registration until class creation, staff SSO/MFA, backup restore drill and browser UAT pass."
