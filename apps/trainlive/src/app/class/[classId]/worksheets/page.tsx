@@ -26,7 +26,7 @@ const initData=(w:Worksheet):Record<string,unknown>=>{
  return {};
 };
 
-function HeroClipboardIllustration(){
+function HeroClipboardIllustration({showFlag=false}:{showFlag?:boolean}){
  return (
   <svg viewBox="0 0 250 170" className="h-full w-full" aria-hidden="true">
    <defs>
@@ -47,15 +47,19 @@ function HeroClipboardIllustration(){
      <stop offset="50%" stopColor="#279A8F"/>
      <stop offset="100%" stopColor="#94F2DC"/>
     </linearGradient>
+    <linearGradient id="wsRedFlag" x1="0" y1="0" x2="1" y2="1">
+     <stop offset="0%" stopColor="#F25449"/>
+     <stop offset="100%" stopColor="#B92622"/>
+    </linearGradient>
    </defs>
    {/* Soft glowing backdrop leaves */}
    <g opacity="0.88">
-    <path d="M88 136 C60 128, 34 106, 28 84 C54 84, 78 102, 88 136 Z" fill="url(#wsLeaf)"/>
-    <path d="M96 132 C72 108, 60 76, 66 52 C88 64, 102 96, 96 132 Z" fill="url(#wsLeaf)" opacity="0.82"/>
-    <path d="M98 140 C74 142, 48 134, 34 118 C58 112, 82 122, 98 140 Z" fill="#64D6B8" opacity="0.72"/>
+    <path d="M84 136 C56 128, 30 106, 24 84 C50 84, 74 102, 84 136 Z" fill="url(#wsLeaf)"/>
+    <path d="M92 132 C68 108, 56 76, 62 52 C84 64, 98 96, 92 132 Z" fill="url(#wsLeaf)" opacity="0.82"/>
+    <path d="M94 140 C70 142, 44 134, 30 118 C54 112, 78 122, 94 140 Z" fill="#64D6B8" opacity="0.72"/>
    </g>
    {/* Tilted Clipboard */}
-   <g transform="translate(92 14) rotate(7)">
+   <g transform={showFlag?'translate(68 16) rotate(4)':'translate(92 14) rotate(7)'}>
     <rect x="0" y="10" width="112" height="134" rx="14" fill="url(#wsBoardBg)" stroke="#7EEAD4" strokeOpacity="0.45" strokeWidth="1.4"/>
     <rect x="8" y="18" width="96" height="118" rx="9" fill="url(#wsPaper)"/>
     {/* Clip */}
@@ -71,13 +75,22 @@ function HeroClipboardIllustration(){
      </g>
     ))}
    </g>
-   {/* Sleek Pen */}
-   <g transform="translate(148 118) rotate(-42)">
-    <rect x="0" y="0" width="84" height="11" rx="5.5" fill="url(#wsPen)"/>
-    <polygon points="0,1.5 -13,5.5 0,9.5" fill="#E8FFF8"/>
-    <polygon points="-9,4.2 -13,5.5 -9,6.8" fill="#0B3B48"/>
-    <rect x="66" y="1.5" width="6" height="8" rx="1" fill="#E8FFF8" fillOpacity="0.75"/>
-   </g>
+   {showFlag?(
+    /* Red Flag accent for LK2 Red Flag Sheet */
+    <g transform="translate(178 18) rotate(14)">
+     <path d="M8 10 C28 2, 42 22, 62 12 L56 48 C38 58, 22 38, 8 46 Z" fill="url(#wsRedFlag)"/>
+     <rect x="3" y="4" width="5.5" height="130" rx="2.7" fill="#E6F7F4"/>
+     <circle cx="5.7" cy="4" r="4.5" fill="#FFFFFF"/>
+    </g>
+   ):(
+    /* Sleek Pen */
+    <g transform="translate(148 118) rotate(-42)">
+     <rect x="0" y="0" width="84" height="11" rx="5.5" fill="url(#wsPen)"/>
+     <polygon points="0,1.5 -13,5.5 0,9.5" fill="#E8FFF8"/>
+     <polygon points="-9,4.2 -13,5.5 -9,6.8" fill="#0B3B48"/>
+     <rect x="66" y="1.5" width="6" height="8" rx="1" fill="#E8FFF8" fillOpacity="0.75"/>
+    </g>
+   )}
   </svg>
  );
 }
@@ -519,7 +532,7 @@ export default function Worksheets(){
       </div>
 
       <div className="ws-hero-art">
-       <HeroClipboardIllustration/>
+       <HeroClipboardIllustration showFlag={current?.ws_key==='LK2'}/>
       </div>
      </section>
 
@@ -609,22 +622,50 @@ export default function Worksheets(){
          </div>
 
          <h2 id="ws-active-title" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#0b2338]">{current.title}</h2>
-         {current.payload.note&&<p className="mt-3 rounded-xl border border-[#e3eef0] bg-[#f7fbfb] px-4 py-3 text-xs leading-relaxed text-[#547080]">{current.payload.note}</p>}
+         {current.payload.note&&(
+          current.ws_key==='LK2'?(
+           <p className="ws-warning-bar font-medium text-[#7e5b1a]">
+            <svg className="h-4 w-4 shrink-0 text-[#b7790c]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span>{current.payload.note}</span>
+           </p>
+          ):(
+           <p className="mt-3 rounded-xl border border-[#e3eef0] bg-[#f7fbfb] px-4 py-3 text-xs leading-relaxed text-[#547080]">{current.payload.note}</p>
+          )
+         )}
 
          {current.ws_key==='LK2'?(
-          <div className="mt-5 space-y-3">
+          <div className="mt-4 space-y-3">
            {redflags.length?redflags.map(r=>(
-            <article key={r.key} className="rounded-xl border border-[#e0ecee] bg-[#fbfefe] p-4">
-             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="text-sm font-extrabold text-[#0b2338]">{r.key}</h3>
-              <span className={'rounded-full px-2.5 py-0.5 text-[11px] font-extrabold '+(r.is_correct?'bg-[#dff6ec] text-[#087a60]':'bg-amber-100 text-amber-900')}>
-               {r.is_correct?'✓ Benar':'Belum tepat'}
+            <article key={r.key} className="ws-rf-card">
+             <div className={'ws-rf-badge '+(r.is_correct?'is-correct':'is-wrong')}>
+              <span className="ws-rf-circle" aria-hidden="true">
+               {r.is_correct?(
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
+               ):(
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><path d="M18 6 6 18M6 6l12 12"/></svg>
+               )}
               </span>
+              <div className="min-w-0">
+               <strong className="ws-rf-key">{r.key}</strong>
+               <span className="ws-rf-state">{r.is_correct?'Benar':'Belum tepat'}</span>
+              </div>
              </div>
-             <p className="mt-2 text-xs leading-relaxed text-[#2d495b]">{r.scenario}</p>
-             <p className="mt-2.5 text-xs text-[#4b6677]">Jawaban Anda: <strong className="text-[#0b2338]">{r.participant_choice}</strong> · Kunci: <strong className="text-[#0b7a6b]">{r.correct_option}</strong></p>
-             {r.explanation&&<p className="mt-2 text-xs leading-relaxed text-slate-600">{r.explanation}</p>}
-             {r.legal_basis&&<p className="mt-1.5 text-[11px] font-bold text-[#0b7a6b]">{r.legal_basis}</p>}
+
+             <div className="min-w-0 flex-1 py-0.5">
+              <p className="text-[13px] font-bold leading-snug text-[#0b2338]">{r.scenario}</p>
+              <div className={'ws-rf-answers '+(r.is_correct?'is-correct':'is-wrong')}>
+               <span>Jawaban Anda: <strong className="text-[#0b2338]">{r.participant_choice}</strong></span>
+               <span className="text-slate-300" aria-hidden="true">|</span>
+               <span>Kunci: <strong className="text-[#0b2338]">{r.correct_option}</strong></span>
+              </div>
+              {r.explanation&&<p className="mt-2 text-xs leading-relaxed text-[#4b6475]">{r.explanation}</p>}
+              {r.legal_basis&&(
+               <p className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-extrabold text-[#0b7a6b]">
+                <svg className="h-3.5 w-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2Z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z"/></svg>
+                <span>{r.legal_basis}</span>
+               </p>
+              )}
+             </div>
             </article>
            )):(
             <p className="rounded-xl border border-dashed border-[#c5e2de] bg-[#f5fbf9] p-5 text-xs leading-relaxed text-[#587584]">
