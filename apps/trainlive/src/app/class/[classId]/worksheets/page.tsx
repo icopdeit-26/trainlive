@@ -112,6 +112,21 @@ function SidebarHelpIllustration(){
 
 function FieldIcon({fieldId,fieldType}:{fieldId:string;fieldType:string}){
  const id=fieldId.toLowerCase();
+ if(id.includes('kelompok')||id.includes('unit')||id.includes('group')){
+  return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
+ }
+ if(id.includes('jawaban')||id.includes('status')||id.includes('penilaian')){
+  return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.5 11 15 16 9.5"/></svg>;
+ }
+ if(id.includes('kekuatan')||id.includes('shield')||id.includes('valid')){
+  return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><polyline points="9 12 11 14 15 10"/></svg>;
+ }
+ if(id.includes('kondisi')||id.includes('gap')||id.includes('akar')){
+  return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/><path d="M11 8v3M11 14h.01"/></svg>;
+ }
+ if(id.includes('rencana')||id.includes('perbaikan')||id.includes('langkah')){
+  return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>;
+ }
  if(id.includes('masalah')||id.includes('problem')||id.includes('issue')){
   return <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M12 7v4M12 14h.01"/></svg>;
  }
@@ -219,7 +234,7 @@ export default function Worksheets(){
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[drafts,active]);
 
- function renderField(f:Field,value:unknown,onChange:(v:unknown)=>void,prefix:string){
+ function renderField(f:Field,value:unknown,onChange:(v:unknown)=>void,prefix:string,inline=false){
   const key=prefix+'-'+f.id;
   if(f.type==='checkbox'){
    return (
@@ -232,6 +247,59 @@ export default function Worksheets(){
   }
   const strVal=String(value??'');
   const maxDisplay=strVal.length>500?3000:500;
+  const control=f.type==='textarea'?(
+   <div className="relative">
+    <textarea id={key} value={strVal} maxLength={3000}
+     onChange={e=>onChange(e.target.value)} disabled={current?.status==='submitted'}
+     placeholder={f.hint||''} className="field-input ws-input ws-textarea"/>
+    <span className="ws-char-count" aria-hidden="true">{strVal.length}/{maxDisplay}</span>
+   </div>
+  ):f.type==='select'?(
+   <select id={key} className="field-input ws-input" value={strVal}
+    onChange={e=>onChange(e.target.value)} disabled={current?.status==='submitted'}>
+    <option value="">Pilih jawaban</option>
+    {(f.options||[]).map(o=><option value={o} key={o}>{o}</option>)}
+   </select>
+  ):f.type==='multiselect'?(
+   <fieldset id={key} className="worksheet-multi-options">
+    <legend className="sr-only">{f.label}</legend>
+    {(f.options||[]).map(o=>{
+     const checked=Array.isArray(value)&&value.includes(o);
+     return (
+      <label key={o} className={'worksheet-option '+(checked?'is-selected':'')}>
+       <input type="checkbox" className="worksheet-option-checkbox"
+        checked={checked} disabled={current?.status==='submitted'}
+        onChange={e=>{
+         const previous=Array.isArray(value)?value as string[]:[];
+         onChange(e.target.checked?[...previous,o]:previous.filter(x=>x!==o));
+        }}/>
+       <span className="worksheet-option-label">{o}</span>
+      </label>
+     );
+    })}
+   </fieldset>
+  ):(
+   <input id={key} className="field-input ws-input" type={f.type==='date'?'date':'text'}
+    maxLength={3000} value={strVal} disabled={current?.status==='submitted'}
+    onChange={e=>onChange(e.target.value)} placeholder={f.hint||''}/>
+  );
+
+  if(inline&&f.type!=='multiselect'){
+   return (
+    <div key={key} className="ws-field-row-inline">
+     <div className="ws-field-inline-left">
+      <span className="ws-field-inline-icon">
+       <FieldIcon fieldId={f.id} fieldType={f.type}/>
+      </span>
+      <label htmlFor={key} className="ws-field-label mb-0">
+       {f.label}{f.required?<span className="ml-1 text-[#d1492f]">*</span>:null}
+      </label>
+     </div>
+     <div className="ws-field-body">{control}</div>
+    </div>
+   );
+  }
+
   return (
    <div key={key} className="ws-field-row">
     <span className="ws-field-icon">
@@ -241,42 +309,7 @@ export default function Worksheets(){
      <label htmlFor={key} className="ws-field-label">
       {f.label}{f.required?<span className="ml-1 text-[#d1492f]">*</span>:null}
      </label>
-     {f.type==='textarea'?(
-      <div className="relative">
-       <textarea id={key} value={strVal} maxLength={3000}
-        onChange={e=>onChange(e.target.value)} disabled={current?.status==='submitted'}
-        placeholder={f.hint||''} className="field-input ws-input ws-textarea"/>
-       <span className="ws-char-count" aria-hidden="true">{strVal.length}/{maxDisplay}</span>
-      </div>
-     ):f.type==='select'?(
-      <select id={key} className="field-input ws-input" value={strVal}
-       onChange={e=>onChange(e.target.value)} disabled={current?.status==='submitted'}>
-       <option value="">Pilih jawaban</option>
-       {(f.options||[]).map(o=><option value={o} key={o}>{o}</option>)}
-      </select>
-     ):f.type==='multiselect'?(
-      <fieldset id={key} className="worksheet-multi-options">
-       <legend className="sr-only">{f.label}</legend>
-       {(f.options||[]).map(o=>{
-        const checked=Array.isArray(value)&&value.includes(o);
-        return (
-         <label key={o} className={'worksheet-option '+(checked?'is-selected':'')}>
-          <input type="checkbox" className="worksheet-option-checkbox"
-           checked={checked} disabled={current?.status==='submitted'}
-           onChange={e=>{
-            const previous=Array.isArray(value)?value as string[]:[];
-            onChange(e.target.checked?[...previous,o]:previous.filter(x=>x!==o));
-           }}/>
-          <span className="worksheet-option-label">{o}</span>
-         </label>
-        );
-       })}
-      </fieldset>
-     ):(
-      <input id={key} className="field-input ws-input" type={f.type==='date'?'date':'text'}
-       maxLength={3000} value={strVal} disabled={current?.status==='submitted'}
-       onChange={e=>onChange(e.target.value)} placeholder={f.hint||''}/>
-     )}
+     {control}
     </div>
    </div>
   );
@@ -528,7 +561,7 @@ export default function Worksheets(){
             <span>Terkirim</span>
            </span>
           ):(
-           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#556f80]">
+           <span className="ws-due-pill">
             <svg className="h-3.5 w-3.5 text-[#3e5c6e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
             <span>Batas: {new Date(current.due_at).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Makassar'})} WITA</span>
            </span>
@@ -602,15 +635,16 @@ export default function Worksheets(){
               )}
              </>
             ):(
-             <div className="space-y-4">
-              {(current.payload.fields||[]).map(f=>renderField(f,data[f.id],v=>update(current.id,f.id,v),current.ws_key))}
+             <div className={current.ws_key==='LK4'?'':'space-y-4'}>
+              {(current.payload.fields||[]).map(f=>renderField(f,data[f.id],v=>update(current.id,f.id,v),current.ws_key,current.ws_key==='LK4'))}
              </div>
             )}
            </div>
 
            {current.payload.disclaimer&&(
-            <p className="mt-5 rounded-xl border border-[#f5e3b3] bg-[#fffaf0] px-4 py-3 text-xs leading-relaxed text-[#855c1d]">
-             {current.payload.disclaimer}
+            <p className="ws-warning-bar mt-5 font-medium text-[#7e5b1a]">
+             <svg className="h-4 w-4 shrink-0 text-[#b7790c]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+             <span>{current.payload.disclaimer}</span>
             </p>
            )}
 
@@ -625,6 +659,7 @@ export default function Worksheets(){
 
              <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
               <button type="button" className="ws-save-btn" onClick={()=>void write(current,false)} disabled={busy}>
+               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
                <span>Simpan Draf</span>
               </button>
               <button type="button" disabled={busy} className="ws-submit-btn"
