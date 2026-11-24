@@ -1,6 +1,7 @@
 'use client';
 import {useParams} from 'next/navigation';
-import { useEffect,useState } from 'react';
+import { useEffect,useState,type FormEvent } from 'react';
+import {DEFAULT_TRAINING_SUBTITLE,THEME_PRESETS,TRAINING_THEME_TEMPLATES,normalizeThemePreset,type ClassThemeBranding,type ThemePresetId} from '@/lib/themes';
 type Item={id:string;item_key:string;state:string;type:string;module_no:number;slide_ref:number|null;payload:{title?:string;prompt?:string}};
 type Score={participant_id:string;display_name:string;unit:string;points:number;rank_no:number};
 type ChatMessage={id:string;body:string;display_name:string;hidden:boolean;read_aloud:boolean;created_at:string};
@@ -18,6 +19,12 @@ export default function HostPage(){
  const [search,setSearch]=useState(''),[filter,setFilter]=useState<'all'|'idle'|'open'|'finished'>('all');
  const [results,setResults]=useState<{answered:number;joined:number;counts:{choice:string;count:number}[]}|null>(null);
  const [error,setError]=useState(''),[busy,setBusy]=useState(false);
+ const [branding,setBranding]=useState<Partial<ClassThemeBranding>|null>(null);
+ const [themeOpen,setThemeOpen]=useState(false),[themeHydrated,setThemeHydrated]=useState(false);
+ const [themeClient,setThemeClient]=useState(''),[themeTitle,setThemeTitle]=useState('');
+ const [themeSubtitle,setThemeSubtitle]=useState(DEFAULT_TRAINING_SUBTITLE);
+ const [themePreset,setThemePreset]=useState<ThemePresetId>('teal');
+ const [themeBusy,setThemeBusy]=useState(false),[themeNotice,setThemeNotice]=useState('');
  const [loginMode,setLoginMode]=useState<LoginMode>('checking');
  const [authRetry,setAuthRetry]=useState(0);
  const [ssoCheck,setSsoCheck]=useState<'idle'|'checking'|'provider_reachable'|'configuration_required'|'provider_unreachable'|'origin_mismatch'|'invalid_class'|'error'>('idle');
@@ -86,6 +93,16 @@ export default function HostPage(){
    if(!a.ok)throw Error('Token staf ditolak atau tidak ditugaskan pada kelas ini.');
    const ia=await a.json(),lb=b.ok?await b.json():{top:[]};
    setItems(ia.items);setScore(lb.top||[]);setError('');
+   if(ia.branding){
+    setBranding(ia.branding);
+    if(!themeHydrated){
+     setThemeClient(ia.branding.clientName||'');
+     setThemeTitle(ia.branding.trainingTitle||'');
+     setThemeSubtitle(ia.branding.trainingSubtitle||DEFAULT_TRAINING_SUBTITLE);
+     setThemePreset(normalizeThemePreset(ia.branding.themePreset));
+     setThemeHydrated(true);
+    }
+   }
    if(chat.ok)setMessages((await chat.json()).messages||[]);
    const all=ia.items as Item[];
    const inspected=all.find(x=>x.id===selectedItem) || all.find(x=>x.state==='open') ||
@@ -140,7 +157,22 @@ export default function HostPage(){
   }catch(e){setError(e instanceof Error?e.message:'Moderasi gagal')}
   finally{setBusy(false)}
  }
- return <main className="trainlive-workspace trainlive-console facilitator-console min-h-screen pb-16">
+ async function saveTheme(event:FormEvent){
+  event.preventDefault();
+  if(!access||!canManage||themeBusy)return;
+  setThemeBusy(true);setThemeNotice('');setError('');
+  try{
+   const r=await fetch('/api/class/'+id+'/theme',{method:'PUT',
+    headers:{...authHeaders(),'Content-Type':'application/json'},
+    body:JSON.stringify({clientName:themeClient,trainingTitle:themeTitle,trainingSubtitle:themeSubtitle,themePreset})});
+   const j=await r.json();
+   if(!r.ok)throw Error(j.error||'Gagal menyimpan tema training');
+   setBranding({clientName:j.clientName,trainingTitle:j.trainingTitle,trainingSubtitle:j.trainingSubtitle,themePreset:normalizeThemePreset(j.themePreset)});
+   setThemeNotice('Tema training diperbarui. Tampilan peserta menyesuaikan otomatis.');
+  }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan tema training');}
+  finally{setThemeBusy(false);}
+ }
+ return <main className="trainlive-workspace trainlive-console facilitator-console min-h-screen pb-16" data-tl-theme={themePreset}>
   <header className="workspace-nav facilitator-nav text-white"><div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
    <a href="/" aria-label="TrainLive — Beranda" className="flex items-center gap-3 text-white no-underline">
     <span className="grid h-10 w-10 place-items-center rounded-xl bg-[#5eead4] text-[#08263b]">
@@ -158,6 +190,7 @@ export default function HostPage(){
      <div className="facilitator-hero-meta">
       <span className="facilitator-hero-live"><span aria-hidden="true" className={'facilitator-dot '+(classStatus==='live'?'is-live':'')}></span>{classStatus==='live'?'Kelas sedang berlangsung':classStatus==='scheduled'?'Kelas siap dimulai':classStatus==='closed'?'Kelas telah selesai':classStatus==='archived'?'Kelas diarsipkan':'Menunggu koneksi kelas'}</span>
       <span className="facilitator-hero-role">{role==='observer'?'Akses observer':role==='cohost'?'Co-host':role==='facilitator'?'Fasilitator':'Akses staf'}</span>
+      {branding?.trainingTitle&&<span className="facilitator-hero-role">{branding.trainingTitle}</span>}
      </div>
     </div>
     <div className="facilitator-hero-art" aria-hidden="true"><div className="facilitator-hero-orbit"></div><div className="facilitator-hero-orbit small"></div><div className="facilitator-hero-glyph"><svg width="54" height="54" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4M8 9h3m-3 4h7m-1-4h3"/></svg></div></div>
@@ -219,6 +252,60 @@ export default function HostPage(){
    {canCreateClass&&<a href={'/host/'+id+'/admin'} className="facilitator-create-link"><span className="facilitator-create-plus" aria-hidden="true">＋</span><span>Buat kelas baru</span><span className="facilitator-create-subtitle">Admin</span><span aria-hidden="true">↗</span></a>}
    {role&&<p role="status" className="facilitator-role-note">Peran kelas: <strong>{role==='observer'?'Observer (hanya melihat dan mengunduh laporan)':role==='cohost'?'Co-host':'Fasilitator'}</strong></p>}
    {error&&<p role="alert" className="mb-6 rounded-xl bg-red-50 p-4 text-red-800">{error}</p>}
+   {access&&canManage&&<section className="trainer-theme-card" aria-labelledby="trainer-theme-title">
+    <div className="trainer-theme-head">
+     <div>
+      <span className="facilitator-section-eyebrow">TEMA TRAINING · KONTROL TRAINER</span>
+      <h2 id="trainer-theme-title">{themeTitle||branding?.trainingTitle||'Sesuaikan tema training'}</h2>
+      <p>{themeClient||branding?.clientName||'Institusi belum diatur'} · Palet: <strong>{THEME_PRESETS.find(p=>p.id===themePreset)?.name||'Trust Teal'}</strong></p>
+     </div>
+     <button type="button" className="trainer-theme-toggle" aria-expanded={themeOpen} onClick={()=>setThemeOpen(v=>!v)}>
+      {themeOpen?'Tutup pengaturan tema':'Ubah tema training'}
+     </button>
+    </div>
+    {themeOpen&&<form className="trainer-theme-body" onSubmit={saveTheme}>
+     <div>
+      <span className="field-label">Template cepat tema training</span>
+      <div className="trainer-template-chips" role="group" aria-label="Template cepat tema training">
+       {TRAINING_THEME_TEMPLATES.map(tpl=><button key={tpl.id} type="button" className="trainer-template-chip"
+        onClick={()=>{setThemeTitle(tpl.trainingTitle);setThemeSubtitle(tpl.trainingSubtitle);setThemePreset(tpl.themePreset);setThemeNotice('');}}>
+        {tpl.label}
+       </button>)}
+      </div>
+     </div>
+     <div>
+      <span className="field-label">Palet warna tema visual</span>
+      <div className="trainer-theme-swatches" role="radiogroup" aria-label="Pilihan palet warna tema">
+       {THEME_PRESETS.map(p=><button key={p.id} type="button" role="radio" aria-checked={themePreset===p.id}
+        className={'trainer-theme-swatch '+(themePreset===p.id?'is-selected':'')}
+        onClick={()=>{setThemePreset(p.id);setThemeNotice('');}}>
+        <span className="trainer-swatch-dots" aria-hidden="true">
+         <span style={{background:p.swatchDark}}/><span style={{background:p.swatchPrimary}}/><span style={{background:p.swatchAccent}}/>
+        </span>
+        <span className="trainer-swatch-copy"><strong>{p.name}</strong><small>{p.description}</small></span>
+       </button>)}
+      </div>
+     </div>
+     <div className="trainer-theme-fields">
+      <div><label htmlFor="trainer-theme-title-input" className="field-label">Judul tema training *</label>
+       <input id="trainer-theme-title-input" className="field-input" required minLength={3} maxLength={160}
+        value={themeTitle} onChange={e=>{setThemeTitle(e.target.value);setThemeNotice('');}} placeholder="Contoh: Cybersecurity Awareness / Leadership Mastery"/>
+      </div>
+      <div><label htmlFor="trainer-theme-client-input" className="field-label">Nama klien / institusi *</label>
+       <input id="trainer-theme-client-input" className="field-input" required minLength={2} maxLength={160}
+        value={themeClient} onChange={e=>{setThemeClient(e.target.value);setThemeNotice('');}} placeholder="Contoh: PT Bank Nusantara / Divisi SDM"/>
+      </div>
+      <div className="trainer-theme-wide"><label htmlFor="trainer-theme-subtitle-input" className="field-label">Subtema / tagline ruang peserta *</label>
+       <input id="trainer-theme-subtitle-input" className="field-input" required minLength={3} maxLength={240}
+        value={themeSubtitle} onChange={e=>{setThemeSubtitle(e.target.value);setThemeNotice('');}} placeholder="Kalimat pembuka yang tampil di layar peserta"/>
+      </div>
+     </div>
+     <div className="trainer-theme-actions">
+      <button type="submit" disabled={themeBusy} className="facilitator-primary-button">{themeBusy?'Menyimpan tema…':'Simpan Tema Training'}</button>
+      {themeNotice&&<span role="status" className="text-sm font-semibold text-teal">{themeNotice}</span>}
+     </div>
+    </form>}
+   </section>}
    {classStatus&&<section className="facilitator-status-card" aria-label="Status kelas saat ini">
     <div className="facilitator-status-content"><span className="facilitator-section-eyebrow">STATUS SESI</span>
      <div className="facilitator-status-title">Kelas <span className={'facilitator-status-pill status-'+classStatus}>{classStatus==='scheduled'?'Terjadwal':classStatus==='live'?'Berlangsung':classStatus==='closed'?'Selesai':'Diarsipkan'}</span></div>

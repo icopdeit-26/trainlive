@@ -41,14 +41,18 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
  const auth=await guardClass(classId,'participant');if(auth.response)return auth.response;
  const s=auth.session!;if(s.kind!=='participant')return NextResponse.json({error:'forbidden'},{status:403});
  try {
-  const rows=await transaction({classId:s.classId,participantId:s.participantId},async db=>{
+  const {rows,branding}=await transaction({classId:s.classId,participantId:s.participantId},async db=>{
    // Key explanations cannot be issued until all RF1–RF4 have been revealed.
    await db.query('SELECT trainlive.regenerate_lk2()');
-   return (await db.query(
+   const rows=(await db.query(
     "SELECT w.id,w.ws_key,w.title,w.module_no,w.slide_ref,w.payload,w.due_at,s.data_json,s.status,s.submitted_at FROM trainlive.class_worksheet w LEFT JOIN trainlive.worksheet_submission s ON s.class_id=w.class_id AND s.class_worksheet_id=w.id AND s.participant_id=$2 WHERE w.class_id=$1 ORDER BY w.module_no,w.ws_key",
     [s.classId,s.participantId])).rows;
+   const branding=(await db.query<{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}>(
+    'SELECT client_name AS "clientName",training_title AS "trainingTitle",training_subtitle AS "trainingSubtitle",theme_preset AS "themePreset" FROM trainlive.class_session WHERE id=$1',
+    [s.classId])).rows[0];
+   return {rows,branding};
   });
-  return NextResponse.json({worksheets:rows},{headers:{'Cache-Control':'no-store'}});
+  return NextResponse.json({worksheets:rows,branding},{headers:{'Cache-Control':'no-store'}});
  } catch(e){return privateError(e)}
 }
 export async function POST(req:Request,{params}:{params:Promise<{classId:string}>}){

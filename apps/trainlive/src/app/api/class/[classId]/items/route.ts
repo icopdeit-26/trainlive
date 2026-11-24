@@ -27,8 +27,8 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
     const rows=(await db.query<Row>(
      'SELECT id,item_key,type,module_no,slide_ref,order_no,payload,hidden,state,timer_sec,opened_at,closed_at FROM trainlive.class_item WHERE class_id=$1 ORDER BY order_no',
      [classId])).rows;
-    const branding=(await db.query<{clientName:string;trainingTitle:string}>(
-     'SELECT client_name AS "clientName",training_title AS "trainingTitle" FROM trainlive.class_session WHERE id=$1',
+    const branding=(await db.query<{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}>(
+     'SELECT client_name AS "clientName",training_title AS "trainingTitle",training_subtitle AS "trainingSubtitle",theme_preset AS "themePreset" FROM trainlive.class_session WHERE id=$1',
      [classId])).rows[0];
     return {rows,branding};
    });

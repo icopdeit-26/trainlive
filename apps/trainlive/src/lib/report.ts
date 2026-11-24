@@ -58,6 +58,9 @@ export async function classReport(staff:Staff) {
    target_definitions:'post >=75 among all joined participants; gain = paired pre/post respondents only',
    attendance_note:'heartbeat_count approximates active minutes (heartbeat sent once per minute while tab is visible)'
   };
-  return {classId:staff.classId,summary,participants,quizzes};
+  const branding=(await db.query<{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}>(
+   'SELECT client_name AS "clientName",training_title AS "trainingTitle",training_subtitle AS "trainingSubtitle",theme_preset AS "themePreset" FROM trainlive.class_session WHERE id=$1',
+   [staff.classId])).rows[0];
+  return {classId:staff.classId,branding,summary,participants,quizzes};
  });
 }

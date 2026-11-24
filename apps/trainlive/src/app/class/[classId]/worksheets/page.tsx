@@ -1,6 +1,7 @@
 'use client';
 import {useParams} from 'next/navigation';
 import {useEffect,useRef,useState} from 'react';
+import {normalizeThemePreset,type ClassThemeBranding} from '@/lib/themes';
 
 type Field={id:string;label:string;type:string;required?:boolean;options?:string[];hint?:string;validate?:string};
 type WSPayload={
@@ -24,6 +25,7 @@ const initData=(w:Worksheet):Record<string,unknown>=>{
 export default function Worksheets(){
  const id=useParams<{classId:string}>().classId;
  const [list,setList]=useState<Worksheet[]>([]);
+ const [branding,setBranding]=useState<Partial<ClassThemeBranding>|null>(null);
  const [drafts,setDrafts]=useState<Record<string,Record<string,unknown>>>({});
  const [dirty,setDirty]=useState<Record<string,boolean>>({});
  const revisions=useRef<Record<string,number>>({});
@@ -36,8 +38,9 @@ export default function Worksheets(){
   try{
    const res=await fetch('/api/class/'+id+'/worksheets',{cache:'no-store'});
    if(!res.ok)throw Error(res.status===403?'Sesi tidak berlaku untuk kelas ini.':'Lembar kerja tidak tersedia.');
-   const x=await res.json() as {worksheets:Worksheet[]};
+   const x=await res.json() as {worksheets:Worksheet[];branding?:Partial<ClassThemeBranding>};
    setList(x.worksheets);
+   if(x.branding)setBranding(x.branding);
    setDrafts(prev=>{
     const next={...prev};
     for(const w of x.worksheets) if(!(w.id in next))next[w.id]=initData(w);
@@ -123,14 +126,14 @@ export default function Worksheets(){
  const redflags=(data.red_flags||[]) as RedFlag[];
  const group=current?.payload.repeatable_group;
  const initiatives=Array.isArray(data.initiatives)?data.initiatives as Record<string,unknown>[]:[];
- return <main className="trainlive-worksheet min-h-screen pb-16">
+ return <main className="trainlive-worksheet min-h-screen pb-16" data-tl-theme={normalizeThemePreset(branding?.themePreset)}>
   <header className="worksheet-topbar">
    <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
     <a href={'/class/'+id} className="participant-brand" aria-label="TrainLive — aktivitas kelas">
      <span className="participant-brand-mark" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 13h4l3-8 4 14 3-6h2"/></svg></span>
      <span>Train<span className="participant-brand-accent">Live</span></span>
     </a>
-    <span className="worksheet-topbar-label">RUANG PESERTA <span className="hidden sm:inline">· LEMBAR KERJA</span></span>
+    <span className="worksheet-topbar-label">{branding?.trainingTitle?branding.trainingTitle.toUpperCase():'RUANG PESERTA'} <span className="hidden sm:inline">· LEMBAR KERJA</span></span>
    </div>
   </header>
   <div className="mx-auto max-w-5xl px-4 pb-16 pt-5 sm:px-6 sm:pt-8">

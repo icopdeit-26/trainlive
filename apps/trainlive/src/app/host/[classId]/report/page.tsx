@@ -1,6 +1,7 @@
 'use client';
 import {useParams} from 'next/navigation';
 import {useEffect,useState} from 'react';
+import {normalizeThemePreset,type ClassThemeBranding} from '@/lib/themes';
 
 type Summary={
  participants:number;pre_submitted:number;post_submitted:number;post_pass_75:number;
@@ -12,7 +13,7 @@ type Participant={
  post_score:number|null;heartbeat_count:number;quiz_points:number
 };
 type Quiz={item_key:string;title:string|null;answered:number;correct:number;correct_pct:number|null};
-type Report={classId:string;summary:Summary;participants:Participant[];quizzes:Quiz[]};
+type Report={classId:string;branding?:Partial<ClassThemeBranding>;summary:Summary;participants:Participant[];quizzes:Quiz[]};
 type IconName='arrow'|'chart'|'refresh'|'download'|'check'|'file'|'users'|'lock'|'spark'|'trend'|'clipboard';
 
 function Icon({name,size='h-5 w-5'}:{name:IconName;size?:string}){
@@ -95,7 +96,7 @@ export default function ClassReport(){
   {label:'Kenaikan rata-rata',value:summary.paired_mean_gain===null?'—':summary.paired_mean_gain+' poin',detail:'Peserta dengan nilai lengkap',icon:'trend' as IconName}
  ]:[];
 
- return <main className="trainlive-workspace min-h-screen pb-20">
+ return <main className="trainlive-workspace min-h-screen pb-20" data-tl-theme={normalizeThemePreset(data?.branding?.themePreset)}>
   <header className="workspace-nav">
    <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-5 py-4 sm:px-8">
     <a href="/" className="flex items-center gap-3 text-white no-underline" aria-label="TrainLive — Beranda">
@@ -120,7 +121,7 @@ export default function ClassReport(){
       <h1 className="text-[clamp(2rem,5vw,3.35rem)] font-extrabold leading-[1.12] tracking-[-.045em] text-white">
        Evaluasi <span className="text-[#79e8d8]">pembelajaran.</span>
       </h1>
-      <p className="mt-4 max-w-xl text-sm leading-7 text-[#c6d9e4] sm:text-base">
+      <p className="mt-4 max-w-xl text-sm leading-7 text-[#c6d9e4] sm:text-base">{data?.branding?.trainingTitle&&<strong className="mb-1 block text-white">{data.branding.trainingTitle}{data.branding.clientName?' · '+data.branding.clientName:''}</strong>}
        Pantau kemajuan peserta, pencapaian target, dan kualitas setiap aktivitas dalam satu laporan kelas.
       </p>
      </div>

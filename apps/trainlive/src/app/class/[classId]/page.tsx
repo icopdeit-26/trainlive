@@ -2,6 +2,7 @@
 import {useParams} from 'next/navigation';
 import { useEffect,useRef,useState } from 'react';
 import {LMS_ENABLED} from '@/lib/lms-flags';
+import {DEFAULT_TRAINING_SUBTITLE,normalizeThemePreset,type ClassThemeBranding} from '@/lib/themes';
 type Payload={title?:string;prompt?:string;scenario?:string;tag?:string;options?:string[];multi_max?:number;
  questions?:Array<{q:string;options?:string[];scale?:number;type?:string}>;
  correct?:string;explanation?:string;legal_basis?:string;timer_sec?:number};
@@ -14,8 +15,10 @@ const kindLabel=(i:Item)=>i.payload.tag==='focus'?'FOKUS PENUH':i.payload.tag===
 export default function ClassPage(){
  const id=useParams<{classId:string}>().classId;
  const [items,setItems]=useState<Item[]>([]),[leader,setLeader]=useState<Leader[]>([]);
- const [branding,setBranding]=useState<{clientName:string;trainingTitle:string}|null>(null);
+ const [branding,setBranding]=useState<Partial<ClassThemeBranding>|null>(null);
  const trainingTitle=branding?.trainingTitle||'Training interaktif';
+ const trainingSubtitle=branding?.trainingSubtitle||DEFAULT_TRAINING_SUBTITLE;
+ const themePreset=normalizeThemePreset(branding?.themePreset);
  const [answers,setAnswers]=useState<Record<string,unknown>>({}),[submitted,setSubmitted]=useState<Record<string,boolean>>({});
  const [loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const [now,setNow]=useState(Date.now()),[tab,setTab]=useState<'active'|'agenda'|'score'>('active');
@@ -233,7 +236,7 @@ export default function ClassPage(){
  const featured=leader.filter(r=>r.points>0).slice(0,3);
  const otherLeaders=featured.length?leader.filter(r=>!featured.some(f=>f.participant_id===r.participant_id)):leader;
  const initials=(name:string)=>name.trim().split(/\s+/).filter(Boolean).slice(0,2).map(part=>part[0].toLocaleUpperCase('id-ID')).join('')||'P';
- return <main className="trainlive-participant min-h-screen pb-16">
+ return <main className="trainlive-participant min-h-screen pb-16" data-tl-theme={themePreset}>
   <header className="participant-topbar sticky top-0 z-20">
    <div className="mx-auto flex max-w-4xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
     <a href="/" className="participant-brand" aria-label="TrainLive — beranda">
@@ -248,7 +251,7 @@ export default function ClassPage(){
     <div className="participant-hero-content">
      <span className="participant-eyebrow"><span aria-hidden="true">✦</span> YOUR INTERACTIVE CLASSROOM</span>
      <h1>{trainingTitle}</h1>
-     <p>{branding?.clientName&&<strong className="mb-1 block text-white">{branding.clientName}</strong>}Setiap pertanyaan adalah kesempatan belajar. Ikuti aktivitas, bagikan ide, dan raih poin terbaikmu.</p>
+     <p>{branding?.clientName&&<strong className="mb-1 block text-white">{branding.clientName}</strong>}{trainingSubtitle}</p>
      <div className="participant-live-status" role="status">
       <span className={'participant-live-dot '+(opened?'is-live':'')} aria-hidden="true"></span>
       {loading?'Menghubungkan ke kelas…':opened?'Aktivitas sedang berlangsung':revealed?'Pembahasan tersedia':'Siap belajar · Menunggu fasilitator'}

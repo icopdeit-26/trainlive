@@ -3,6 +3,7 @@ import {randomInt} from 'node:crypto';
 import {z} from 'zod';
 import {transaction} from '@/lib/db';
 import {guardClass,privateError,requireSameOrigin} from '@/lib/api';
+import {DEFAULT_TRAINING_SUBTITLE,THEME_PRESET_IDS} from '@/lib/themes';
 
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
@@ -11,11 +12,15 @@ const fields=z.object({
   batch:z.string().regex(/^[A-Za-z0-9_-]{1,32}$/),
   date:z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
   clientName:z.string().trim().min(2).max(160).regex(/^[^\x00-\x1F\x7F<>]+$/).optional(),
-  trainingTitle:z.string().trim().min(3).max(160).regex(/^[^\x00-\x1F\x7F<>]+$/).optional()
+  trainingTitle:z.string().trim().min(3).max(160).regex(/^[^\x00-\x1F\x7F<>]+$/).optional(),
+  trainingSubtitle:z.string().trim().min(3).max(240).regex(/^[^\x00-\x1F\x7F<>]+$/).optional(),
+  themePreset:z.enum(THEME_PRESET_IDS).optional()
 }).strict();
 const brandingFields=z.object({
  clientName:z.string().trim().min(2).max(160).regex(/^[^\x00-\x1F\x7F<>]+$/),
- trainingTitle:z.string().trim().min(3).max(160).regex(/^[^\x00-\x1F\x7F<>]+$/)
+ trainingTitle:z.string().trim().min(3).max(160).regex(/^[^\x00-\x1F\x7F<>]+$/),
+ trainingSubtitle:z.string().trim().min(3).max(240).regex(/^[^\x00-\x1F\x7F<>]+$/).optional(),
+ themePreset:z.enum(THEME_PRESET_IDS).optional()
 }).strict();
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function joinCode(){
@@ -35,8 +40,8 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
  try{
   const data=await transaction({classId,staffId:auth.staffId!},async db=>{
    const canCreate=(await db.query<{allowed:boolean}>('SELECT trainlive.can_create_class() AS allowed')).rows[0]?.allowed===true;
-   const branding=(await db.query<{clientName:string;trainingTitle:string}>(
-    'SELECT client_name AS "clientName",training_title AS "trainingTitle" FROM trainlive.class_session WHERE id=$1',
+   const branding=(await db.query<{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}>(
+    'SELECT client_name AS "clientName",training_title AS "trainingTitle",training_subtitle AS "trainingSubtitle",theme_preset AS "themePreset" FROM trainlive.class_session WHERE id=$1',
     [classId])).rows[0];
    return {canCreate,branding};
   });
@@ -52,6 +57,8 @@ export async function POST(req:Request,{params}:{params:Promise<{classId:string}
  const {name,batch,date}=input.data;
  const clientName=input.data.clientName;
  const trainingTitle=input.data.trainingTitle||name;
+ const trainingSubtitle=input.data.trainingSubtitle;
+ const themePreset=input.data.themePreset;
  const parsedDay=new Date(date+'T00:00:00.000Z');
  if(Number.isNaN(parsedDay.getTime())||parsedDay.toISOString().slice(0,10)!==date)
   return NextResponse.json({error:'Tanggal kelas tidak valid'},{status:400});
@@ -59,12 +66,15 @@ export async function POST(req:Request,{params}:{params:Promise<{classId:string}
   for(let attempt=0;attempt<8;attempt++){
    try{
     const created=await transaction({classId,staffId:auth.staffId!},async db=>{
-     const client=clientName||(await db.query<{client_name:string}>(
-      'SELECT client_name FROM trainlive.class_session WHERE id=$1',[classId]
-     )).rows[0]?.client_name;
+     const src=(await db.query<{client_name:string;training_subtitle:string;theme_preset:string}>(
+      'SELECT client_name,training_subtitle,theme_preset FROM trainlive.class_session WHERE id=$1',[classId]
+     )).rows[0];
+     const client=clientName||src?.client_name;
+     const subtitle=trainingSubtitle||src?.training_subtitle||DEFAULT_TRAINING_SUBTITLE;
+     const theme=themePreset||src?.theme_preset||'teal';
      return (await db.query<{result:Record<string,unknown>}>(
-      'SELECT trainlive.admin_create_branded_class($1,$2,$3,$4::date,$5,$6,$7) AS result',
-      [classId,name,batch,date,joinCode(),client,trainingTitle]
+      'SELECT trainlive.admin_create_themed_class($1,$2,$3,$4::date,$5,$6,$7,$8,$9) AS result',
+      [classId,name,batch,date,joinCode(),client,trainingTitle,subtitle,theme]
      )).rows[0]?.result;
     });
     return NextResponse.json(created,{status:201,headers:{'Cache-Control':'no-store'}});
@@ -82,13 +92,29 @@ export async function PUT(req:Request,{params}:{params:Promise<{classId:string}>
  const {classId}=await params,auth=await getStaff(classId);
  if(auth.response)return auth.response;
  const input=brandingFields.safeParse(await req.json().catch(()=>null));
- if(!input.success)return NextResponse.json({error:'Nama klien dan judul training harus valid'},{status:400});
+ if(!input.success)return NextResponse.json({error:'Nama klien, judul, dan tema training harus valid'},{status:400});
  try{
-  const updated=await transaction({classId,staffId:auth.staffId!},async db=>
-   (await db.query<{result:Record<string,unknown>}>(
+  const updated=await transaction({classId,staffId:auth.staffId!},async db=>{
+   if(input.data.trainingSubtitle!==undefined||input.data.themePreset!==undefined){
+    const current=(await db.query<{training_subtitle:string;theme_preset:string}>(
+     'SELECT training_subtitle,theme_preset FROM trainlive.class_session WHERE id=$1',[classId]
+    )).rows[0];
+    return (await db.query<{result:Record<string,unknown>}>(
+     'SELECT trainlive.trainer_update_class_theme($1,$2,$3,$4,$5) AS result',
+     [
+      classId,
+      input.data.clientName,
+      input.data.trainingTitle,
+      input.data.trainingSubtitle??current?.training_subtitle??DEFAULT_TRAINING_SUBTITLE,
+      input.data.themePreset??current?.theme_preset??'teal'
+     ]
+    )).rows[0]?.result;
+   }
+   return (await db.query<{result:Record<string,unknown>}>(
     'SELECT trainlive.admin_update_class_branding($1,$2,$3) AS result',
     [classId,input.data.clientName,input.data.trainingTitle]
-   )).rows[0]?.result);
+   )).rows[0]?.result;
+  });
   return NextResponse.json(updated,{headers:{'Cache-Control':'private, no-store'}});
  }catch(e){return privateError(e)}
 }

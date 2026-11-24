@@ -2,7 +2,8 @@
 import {useParams} from 'next/navigation';
 import {useEffect,useState,type FormEvent} from 'react';
 import {LMS_ENABLED} from '@/lib/lms-flags';
-type NewClass={classId:string;joinCode:string;name:string;batch:string;date:string;capacity:number;clientName:string;trainingTitle:string};
+import {DEFAULT_TRAINING_SUBTITLE,THEME_PRESETS,TRAINING_THEME_TEMPLATES,normalizeThemePreset,type ThemePresetId} from '@/lib/themes';
+type NewClass={classId:string;joinCode:string;name:string;batch:string;date:string;capacity:number;clientName:string;trainingTitle:string;trainingSubtitle?:string;themePreset?:ThemePresetId};
 type Mode='checking'|'sso_login'|'sso_ready'|'manual'|'blocked'|'invalid_class'|'unavailable';
 const isFullClassId=(value:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
 export default function AdminClassPage(){
@@ -11,10 +12,14 @@ export default function AdminClassPage(){
  const [authRetry,setAuthRetry]=useState(0);
  const [allowed,setAllowed]=useState(false),[busy,setBusy]=useState(false);
  const [name,setName]=useState('TrainLive'),[batch,setBatch]=useState(''),[date,setDate]=useState('');
- const [clientName,setClientName]=useState('PT Bank Pembangunan Daerah Sulawesi Tengah');
- const [trainingTitle,setTrainingTitle]=useState('TrainLive');
+ const [clientName,setClientName]=useState('');
+ const [trainingTitle,setTrainingTitle]=useState('');
+ const [trainingSubtitle,setTrainingSubtitle]=useState(DEFAULT_TRAINING_SUBTITLE);
+ const [themePreset,setThemePreset]=useState<ThemePresetId>('teal');
  const [currentClient,setCurrentClient]=useState('');
  const [currentTitle,setCurrentTitle]=useState('');
+ const [currentSubtitle,setCurrentSubtitle]=useState(DEFAULT_TRAINING_SUBTITLE);
+ const [currentTheme,setCurrentTheme]=useState<ThemePresetId>('teal');
  const [brandingSaved,setBrandingSaved]=useState(false);
  const [error,setError]=useState(''),[created,setCreated]=useState<NewClass|null>(null);
  const [copied,setCopied]=useState<'code'|'link'|null>(null);
@@ -47,10 +52,16 @@ export default function AdminClassPage(){
     if(active){
      setAllowed(x.canCreate===true);
      if(x.branding){
+      const sub=x.branding.trainingSubtitle||DEFAULT_TRAINING_SUBTITLE;
+      const preset=normalizeThemePreset(x.branding.themePreset);
       setCurrentClient(x.branding.clientName);
       setCurrentTitle(x.branding.trainingTitle);
+      setCurrentSubtitle(sub);
+      setCurrentTheme(preset);
       setClientName(x.branding.clientName);
       setTrainingTitle(x.branding.trainingTitle);
+      setTrainingSubtitle(sub);
+      setThemePreset(preset);
      }
     }
    })
@@ -65,7 +76,7 @@ export default function AdminClassPage(){
   try{
    const r=await fetch('/api/class/'+id+'/admin',{
     method:'POST',headers:{...authHeaders(),'Content-Type':'application/json'},
-    body:JSON.stringify({name,batch,date,clientName,trainingTitle})
+    body:JSON.stringify({name,batch,date,clientName,trainingTitle,trainingSubtitle,themePreset})
    });
    const x=await r.json();
    if(!r.ok)throw Error(x.error||'Gagal membuat kelas');
@@ -80,19 +91,19 @@ export default function AdminClassPage(){
   try{
    const r=await fetch('/api/class/'+id+'/admin',{
     method:'PUT',headers:{...authHeaders(),'Content-Type':'application/json'},
-    body:JSON.stringify({clientName:currentClient,trainingTitle:currentTitle})
+    body:JSON.stringify({clientName:currentClient,trainingTitle:currentTitle,trainingSubtitle:currentSubtitle,themePreset:currentTheme})
    });
    const x=await r.json();
-   if(!r.ok)throw Error(x.error||'Gagal menyimpan identitas training');
+   if(!r.ok)throw Error(x.error||'Gagal menyimpan tema training');
    setBrandingSaved(true);
-  }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan identitas training');}
+  }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan tema training');}
   finally{setBusy(false)}
  }
  async function copyText(value:string,kind:'code'|'link'){
   try{await navigator.clipboard.writeText(value);setCopied(kind);setError('')}
   catch{setError('Tidak dapat menyalin otomatis. Silakan salin kode secara manual.')}
  }
- return <main className="trainlive-workspace tl-class-create min-h-screen pb-16">
+ return <main className="trainlive-workspace tl-class-create min-h-screen pb-16" data-tl-theme={currentTheme}>
   <header className="workspace-nav text-white"><div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-4 px-5 py-4">
    <a href="/" className="text-xl font-extrabold tracking-tight text-white no-underline">Train<span className="text-[#5eead4]">Live</span><span className="ml-3 border-l border-white/20 pl-3 text-xs font-medium text-slate-300">Administrator</span></a>
    <div className="flex flex-wrap gap-2">{LMS_ENABLED&&<a className="rounded-lg border border-teal-200/40 bg-teal-500/20 px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-teal-500/30" href={'/host/'+id+'/lms'}>LMS Course Builder →</a>}<a className="rounded-lg border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white no-underline hover:bg-white/20" href={'/host/'+id}>← Kembali ke kelas</a></div>
@@ -101,12 +112,12 @@ export default function AdminClassPage(){
    <section className="tl-create-hero" aria-labelledby="create-title">
     <div className="tl-create-hero-copy"><p className="tl-create-kicker">✦ CLASS MANAGEMENT / NEW BATCH</p>
      <h1 id="create-title">Buat kelas <span>training baru</span></h1>
-     <p>Buat sesi baru dari materi training yang telah terpublikasi. Siap dibagikan ke peserta dalam beberapa langkah.</p>
-     <span className="tl-create-hero-note">✓ Kelas baru &nbsp; ✓ Kode akses unik &nbsp; ✓ Data peserta tetap terpisah</span>
+     <p>Buat sesi baru dengan tema, warna, dan identitas training yang sesuai kebutuhan klien Anda.</p>
+     <span className="tl-create-hero-note">✓ Kelas baru &nbsp; ✓ Kode akses unik &nbsp; ✓ Tema training fleksibel</span>
     </div>
     <div className="tl-create-hero-art" aria-hidden="true"><span className="tl-create-art-icon">✦</span><span className="tl-create-art-orbit"></span></div>
    </section>
-   <div className="tl-create-flow" aria-label="Alur pembuatan kelas"><span className="is-current"><b>1</b> Isi detail kelas</span><span><b>2</b> Dapatkan kode</span><span><b>3</b> Bagikan ke peserta</span></div>
+   <div className="tl-create-flow" aria-label="Alur pembuatan kelas"><span className="is-current"><b>1</b> Isi detail &amp; tema</span><span><b>2</b> Dapatkan kode</span><span><b>3</b> Bagikan ke peserta</span></div>
    {mode==='checking'&&<p role="status" className="mt-6">Memeriksa akses administrator…</p>}
    {mode==='invalid_class'&&<p role="alert" className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-amber-900">Tautan kelas sumber tidak lengkap. Buka halaman ini melalui konsol kelas dengan ID lengkap, bukan kode 8 karakter.</p>}
    {mode==='unavailable'&&<div role="alert" className="mt-5 rounded-xl border border-slate-200 bg-white p-4 text-slate-800">Tidak dapat memeriksa status login. <button type="button" className="ml-2 font-bold text-teal underline" onClick={()=>setAuthRetry(n=>n+1)}>Coba lagi</button></div>}
@@ -116,32 +127,59 @@ export default function AdminClassPage(){
     <label htmlFor="staff-token" className="field-label">Token staf — hanya staging</label>
     <input id="staff-token" type="password" className="field-input" autoComplete="off" value={token} onChange={e=>setToken(e.target.value)}/>
    </div>}
-   {access&&!allowed&&<p role="alert" className="mt-5 rounded-xl bg-amber-50 p-4 text-amber-900">Hak Super Admin belum diberikan untuk kelas sumber ini.</p>}
+   {access&&!allowed&&<p role="alert" className="mt-5 rounded-xl bg-amber-50 p-4 text-amber-900">Hak Super Admin belum diberikan untuk kelas sumber ini. Trainer tetap dapat mengubah tema training melalui Konsol Kelas.</p>}
    {error&&<p role="alert" className="mt-5 rounded-xl bg-red-50 p-4 text-red-900">{error}</p>}
-   {access&&allowed&&<form className="workspace-card mt-6 space-y-4 p-5 sm:p-7" onSubmit={saveExistingBranding} aria-labelledby="branding-settings-title">
-    <div><span className="workspace-eyebrow">PENGATURAN TAMPILAN</span>
-     <h2 id="branding-settings-title" className="mt-2 text-xl font-extrabold">Identitas kelas saat ini</h2>
-     <p className="mt-2 text-sm text-slate-600">Nama klien dan judul training kelas ini dapat diperbarui tanpa mengubah konten ataupun kelas lain.</p></div>
+   {access&&allowed&&<form className="workspace-card mb-6 mt-6 space-y-4 p-5 sm:p-7" onSubmit={saveExistingBranding} aria-labelledby="branding-settings-title">
+    <div><span className="workspace-eyebrow">PENGATURAN TEMA &amp; TAMPILAN</span>
+     <h2 id="branding-settings-title" className="mt-2 text-xl font-extrabold">Tema kelas saat ini</h2>
+     <p className="mt-2 text-sm text-slate-600">Sesuaikan nama klien, judul training, subtema, dan palet warna untuk kelas ini tanpa memengaruhi kelas lain.</p></div>
+    <div>
+     <span className="field-label">Template cepat tema</span>
+     <div className="trainer-template-chips">
+      {TRAINING_THEME_TEMPLATES.map(tpl=><button key={tpl.id} type="button" className="trainer-template-chip"
+       onClick={()=>{setCurrentTitle(tpl.trainingTitle);setCurrentSubtitle(tpl.trainingSubtitle);setCurrentTheme(tpl.themePreset);setBrandingSaved(false);}}>
+       {tpl.label}
+      </button>)}
+     </div>
+    </div>
     <div className="tl-class-form-grid">
      <div><label htmlFor="current-client" className="field-label">Nama klien *</label>
       <input id="current-client" className="field-input" required minLength={2} maxLength={160} value={currentClient} onChange={e=>{setCurrentClient(e.target.value);setBrandingSaved(false)}}/></div>
      <div><label htmlFor="current-title" className="field-label">Judul training *</label>
       <input id="current-title" className="field-input" required minLength={3} maxLength={160} value={currentTitle} onChange={e=>{setCurrentTitle(e.target.value);setBrandingSaved(false)}}/></div>
+     <div className="tl-class-form-wide"><label htmlFor="current-subtitle" className="field-label">Subtema / tagline ruang peserta *</label>
+      <input id="current-subtitle" className="field-input" required minLength={3} maxLength={240} value={currentSubtitle} onChange={e=>{setCurrentSubtitle(e.target.value);setBrandingSaved(false)}}/></div>
+     <div className="tl-class-form-wide">
+      <span className="field-label">Palet warna tema visual</span>
+      <div className="trainer-theme-swatches">
+       {THEME_PRESETS.map(p=><button key={p.id} type="button" className={'trainer-theme-swatch '+(currentTheme===p.id?'is-selected':'')}
+        onClick={()=>{setCurrentTheme(p.id);setBrandingSaved(false);}}>
+        <span className="trainer-swatch-dots" aria-hidden="true"><span style={{background:p.swatchDark}}/><span style={{background:p.swatchPrimary}}/><span style={{background:p.swatchAccent}}/></span>
+        <span className="trainer-swatch-copy"><strong>{p.name}</strong><small>{p.description}</small></span>
+       </button>)}
+      </div>
+     </div>
     </div>
-    <button type="submit" disabled={busy||!allowed} className="tl-staff-button">{busy?'Menyimpan…':'Simpan identitas kelas'}</button>
+    <button type="submit" disabled={busy||!allowed} className="tl-staff-button">{busy?'Menyimpan…':'Simpan tema kelas'}</button>
     {brandingSaved&&<p role="status" className="text-sm font-semibold text-teal">Tersimpan. Tampilan peserta diperbarui otomatis.</p>}
    </form>}
    <div className="tl-create-layout"><div className="min-w-0">
    <form className="workspace-card tl-create-form p-5 sm:p-8" onSubmit={save}>
-    <div className="tl-class-form-header"><span className="number">01</span><div><h2>Informasi kelas</h2><p>Lengkapi detail batch dan tanggal pelaksanaan.</p></div></div>
+    <div className="tl-class-form-header"><span className="number">01</span><div><h2>Informasi &amp; tema kelas baru</h2><p>Lengkapi detail batch, tema training, dan tanggal pelaksanaan.</p></div></div>
     <div className="tl-class-form-grid">
     <div className="tl-class-form-wide"><label htmlFor="name" className="field-label">Nama kelas *</label><input id="name" className="field-input" required minLength={3} maxLength={160} value={name} onChange={e=>setName(e.target.value)}/></div>
     <div><label htmlFor="clientName" className="field-label">Nama klien *</label>
      <input id="clientName" className="field-input" required minLength={2} maxLength={160} value={clientName} onChange={e=>setClientName(e.target.value)} placeholder="Contoh: PT Bank ABC"/></div>
     <div><label htmlFor="trainingTitle" className="field-label">Judul training *</label>
-     <input id="trainingTitle" className="field-input" required minLength={3} maxLength={160} value={trainingTitle} onChange={e=>setTrainingTitle(e.target.value)} placeholder="Contoh: Customer Experience Masterclass"/></div>
+     <input id="trainingTitle" className="field-input" required minLength={3} maxLength={160} value={trainingTitle} onChange={e=>setTrainingTitle(e.target.value)} placeholder="Contoh: Cybersecurity Awareness / Leadership Mastery"/></div>
+    <div className="tl-class-form-wide"><label htmlFor="trainingSubtitle" className="field-label">Subtema / tagline *</label>
+     <input id="trainingSubtitle" className="field-input" required minLength={3} maxLength={240} value={trainingSubtitle} onChange={e=>setTrainingSubtitle(e.target.value)} placeholder="Kalimat pembuka ruang kelas peserta"/></div>
+    <div><label htmlFor="themePreset" className="field-label">Palet tema visual *</label>
+     <select id="themePreset" className="field-input" value={themePreset} onChange={e=>setThemePreset(normalizeThemePreset(e.target.value))}>
+      {THEME_PRESETS.map(p=><option key={p.id} value={p.id}>{p.name} — {p.description}</option>)}
+     </select></div>
     <div><label htmlFor="batch" className="field-label">Kode batch *</label><input id="batch" className="field-input" required maxLength={32} pattern="[A-Za-z0-9_-]{1,32}" placeholder="BATCH-02" value={batch} onChange={e=>setBatch(e.target.value)}/></div>
-    <div><label htmlFor="date" className="field-label">Tanggal kelas (WITA) *</label><input id="date" type="date" className="field-input" required value={date} onChange={e=>setDate(e.target.value)}/></div>
+    <div className="tl-class-form-wide"><label htmlFor="date" className="field-label">Tanggal kelas (WITA) *</label><input id="date" type="date" className="field-input" required value={date} onChange={e=>setDate(e.target.value)}/></div>
     <p className="tl-class-form-hint tl-class-form-wide">Jadwal 09.00–16.00 WITA. Kode peserta berlaku dari satu hari sebelum hingga satu hari setelah kelas.</p>
     <div className="tl-class-form-wide"><button disabled={!allowed||busy} className="tl-staff-button">{busy?'Menyimpan…':'Buat kelas dan kode peserta →'}</button></div>
     </div>
@@ -158,7 +196,7 @@ export default function AdminClassPage(){
    </section>}
    </div>
    <aside className="tl-create-help" aria-label="Informasi pembuatan kelas">
-    <div className="tl-create-help-icon" aria-hidden="true">✧</div><h2>Siap untuk sesi berikutnya?</h2><p>Materi yang sudah dipublikasikan di kelas sumber akan tersedia pada kelas baru.</p>
+    <div className="tl-create-help-icon" aria-hidden="true">✧</div><h2>Siap untuk sesi berikutnya?</h2><p>Materi yang sudah dipublikasikan di kelas sumber akan tersedia pada kelas baru, dan trainer dapat menyesuaikan tema training kapan saja.</p>
     <div className="tl-create-help-divider"></div>
     <h3>Yang ikut disalin</h3><p>Aktivitas dan materi terpublikasi, termasuk kuis serta polling yang tersedia.</p>
     <h3>Yang tetap terpisah</h3><p>Daftar peserta, respons, skor, dan riwayat aktivitas dari kelas sebelumnya.</p>
