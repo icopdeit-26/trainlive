@@ -2961,12 +2961,50 @@ button.lms-kpi-card:hover{
 .ws-field-row-inline:last-child{border-bottom:0;padding-bottom:2px}
 .ws-field-inline-left{
  display:flex;
- align-items:center;
+ align-items:flex-start;
  gap:11px;
- width:220px;
- flex:0 0 220px;
+ width:232px;
+ flex:0 0 232px;
  padding-top:4px;
 }
+.ws-field-inline-hint{
+ display:block;
+ margin-top:2px;
+ font-size:11px;
+ font-weight:500;
+ line-height:1.4;
+ color:#688090;
+}
+.ws-multi-box{
+ border:1px solid #d1dfe4;
+ border-radius:11px;
+ background:#fff;
+ padding:7px;
+ display:grid;
+ gap:5px;
+ margin:0;
+}
+.ws-multi-opt{
+ display:flex;
+ align-items:center;
+ gap:10px;
+ padding:8px 11px;
+ border-radius:8px;
+ border:1px solid transparent;
+ background:#fff;
+ cursor:pointer;
+ font-size:13px;
+ font-weight:700;
+ color:#132f44;
+ transition:background .15s ease,border-color .15s ease;
+}
+.ws-multi-opt:hover:not(.is-disabled){background:#f4faf8}
+.ws-multi-opt.is-selected{
+ background:#e2f4ee;
+ border-color:#bce3d6;
+ color:#0b3a3f;
+}
+.ws-multi-opt.is-disabled{cursor:default}
 .ws-field-inline-icon{
  width:34px;
  height:34px;
@@ -3219,7 +3257,8 @@ button.lms-kpi-card:hover{
 [data-tl-theme]:not([data-tl-theme="teal"]) .ws-field-icon,
 [data-tl-theme]:not([data-tl-theme="teal"]) .ws-field-inline-icon,
 [data-tl-theme]:not([data-tl-theme="teal"]) .ws-initiative-badge,
-[data-tl-theme]:not([data-tl-theme="teal"]) .ws-check-row.is-checked .ws-check-pill{
+[data-tl-theme]:not([data-tl-theme="teal"]) .ws-check-row.is-checked .ws-check-pill,
+[data-tl-theme]:not([data-tl-theme="teal"]) .ws-multi-opt.is-selected{
  background:var(--tl-soft);color:var(--tl-text-primary);border-color:var(--tl-soft-border);
 }
 

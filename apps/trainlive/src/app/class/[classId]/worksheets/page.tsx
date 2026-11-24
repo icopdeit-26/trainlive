@@ -19,6 +19,14 @@ type RedFlag={key:string;scenario:string;participant_choice:string;correct_optio
 type ParticipantInfo={displayName?:string;unit?:string};
 
 const warning='Jangan menuliskan nama nasabah, nomor rekening, NIK, atau data rahasia bank.';
+const LK1_FIELD_DESC:Record<string,string>={
+ perilaku:'Uraikan perilaku atau kejadian yang menjadi trust breaker.',
+ tahap:'Pilih tahap interaksi nasabah yang relevan.',
+ dampak:'Jelaskan dampak yang dirasakan oleh nasabah.',
+ risiko:'Pilih risiko utama yang muncul (dapat lebih dari satu).',
+ pencegahan:'Usulan langkah konkret untuk mencegah kejadian serupa.',
+ pic:'Penanggung jawab tindak lanjut atau area terkait.'
+};
 const initialGroup=()=>({masalah:'',tindakan:'',pic:'',indikator:'',target:'',bukti:''});
 const initData=(w:Worksheet):Record<string,unknown>=>{
  if(w.data_json&&Object.keys(w.data_json).length)return w.data_json;
@@ -160,14 +168,20 @@ function ChecklistIcon({fieldId}:{fieldId:string}){
 
 function FieldIcon({fieldId,fieldType}:{fieldId:string;fieldType:string}){
  const id=fieldId.toLowerCase();
- if(id.includes('kelompok')||id.includes('unit')||id.includes('group')){
+ if(id.includes('perilaku')){
+  return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><line x1="8" y1="9" x2="16" y2="9"/><line x1="8" y1="13" x2="13" y2="13"/></svg>;
+ }
+ if(id.includes('tahap')||id.includes('journey')){
+  return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="6" r="2.5"/><path d="M8.5 18H13a3 3 0 0 0 0-6h-2a3 3 0 0 1 0-6h4.5"/></svg>;
+ }
+ if(id.includes('dampak')||id.includes('kelompok')||id.includes('unit')||id.includes('group')){
   return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>;
+ }
+ if(id.includes('risiko')||id.includes('pencegahan')||id.includes('kekuatan')||id.includes('shield')||id.includes('valid')){
+  return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><polyline points="9 12 11 14 15 10"/></svg>;
  }
  if(id.includes('jawaban')||id.includes('status')||id.includes('penilaian')){
   return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.5 11 15 16 9.5"/></svg>;
- }
- if(id.includes('kekuatan')||id.includes('shield')||id.includes('valid')){
-  return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><polyline points="9 12 11 14 15 10"/></svg>;
  }
  if(id.includes('kondisi')||id.includes('gap')||id.includes('akar')){
   return <svg className="h-[17px] w-[17px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.35-4.35"/><path d="M11 8v3M11 14h.01"/></svg>;
@@ -314,19 +328,20 @@ export default function Worksheets(){
     {(f.options||[]).map(o=><option value={o} key={o}>{o}</option>)}
    </select>
   ):f.type==='multiselect'?(
-   <fieldset id={key} className="worksheet-multi-options">
+   <fieldset id={key} className="ws-multi-box">
     <legend className="sr-only">{f.label}</legend>
     {(f.options||[]).map(o=>{
      const checked=Array.isArray(value)&&value.includes(o);
+     const locked=current?.status==='submitted';
      return (
-      <label key={o} className={'worksheet-option '+(checked?'is-selected':'')}>
-       <input type="checkbox" className="worksheet-option-checkbox"
-        checked={checked} disabled={current?.status==='submitted'}
+      <label key={o} className={'ws-multi-opt'+(checked?' is-selected':'')+(locked?' is-disabled':'')}>
+       <input type="checkbox" className="ws-check-input"
+        checked={checked} disabled={locked}
         onChange={e=>{
          const previous=Array.isArray(value)?value as string[]:[];
          onChange(e.target.checked?[...previous,o]:previous.filter(x=>x!==o));
         }}/>
-       <span className="worksheet-option-label">{o}</span>
+       <span>{o}</span>
       </label>
      );
     })}
@@ -337,16 +352,20 @@ export default function Worksheets(){
     onChange={e=>onChange(e.target.value)} placeholder={f.hint||''}/>
   );
 
-  if(inline&&f.type!=='multiselect'){
+  if(inline){
+   const desc=current?.ws_key==='LK1'?LK1_FIELD_DESC[f.id]:undefined;
    return (
     <div key={key} className="ws-field-row-inline">
      <div className="ws-field-inline-left">
       <span className="ws-field-inline-icon">
        <FieldIcon fieldId={f.id} fieldType={f.type}/>
       </span>
-      <label htmlFor={key} className="ws-field-label mb-0">
-       {f.label}{f.required?<span className="ml-1 text-[#d1492f]">*</span>:null}
-      </label>
+      <div className="min-w-0">
+       <label htmlFor={f.type==='multiselect'?undefined:key} className="ws-field-label mb-0">
+        {f.label}{f.required?<span className="ml-1 text-[#d1492f]">*</span>:null}
+       </label>
+       {desc&&<span className="ws-field-inline-hint">{desc}</span>}
+      </div>
      </div>
      <div className="ws-field-body">{control}</div>
     </div>
@@ -716,8 +735,8 @@ export default function Worksheets(){
               )}
              </>
             ):(
-             <div className={current.ws_key==='LK4'?'':current.ws_key==='LK3'?'space-y-2.5':'space-y-4'}>
-              {(current.payload.fields||[]).map(f=>renderField(f,data[f.id],v=>update(current.id,f.id,v),current.ws_key,current.ws_key==='LK4'))}
+             <div className={current.ws_key==='LK1'||current.ws_key==='LK4'?'':current.ws_key==='LK3'?'space-y-2.5':'space-y-4'}>
+              {(current.payload.fields||[]).map(f=>renderField(f,data[f.id],v=>update(current.id,f.id,v),current.ws_key,current.ws_key==='LK1'||current.ws_key==='LK4'))}
              </div>
             )}
            </div>
