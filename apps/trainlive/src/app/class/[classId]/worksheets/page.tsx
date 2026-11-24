@@ -1,6 +1,8 @@
 'use client';
+
 import {useParams} from 'next/navigation';
 import {useEffect,useRef,useState} from 'react';
+import {LMS_ENABLED} from '@/lib/lms-flags';
 import {normalizeThemePreset,type ClassThemeBranding} from '@/lib/themes';
 
 type Field={id:string;label:string;type:string;required?:boolean;options?:string[];hint?:string;validate?:string};
@@ -14,6 +16,8 @@ type Worksheet={
 };
 type RedFlag={key:string;scenario:string;participant_choice:string;correct_option:string;
  is_correct:boolean;explanation?:string;legal_basis?:string};
+type ParticipantInfo={displayName?:string;unit?:string};
+
 const warning='Jangan menuliskan nama nasabah, nomor rekening, NIK, atau data rahasia bank.';
 const initialGroup=()=>({masalah:'',tindakan:'',pic:'',indikator:'',target:'',bukti:''});
 const initData=(w:Worksheet):Record<string,unknown>=>{
@@ -22,10 +26,118 @@ const initData=(w:Worksheet):Record<string,unknown>=>{
  return {};
 };
 
+function HeroClipboardIllustration(){
+ return (
+  <svg viewBox="0 0 250 170" className="h-full w-full" aria-hidden="true">
+   <defs>
+    <linearGradient id="wsBoardBg" x1="0" y1="0" x2="1" y2="1">
+     <stop offset="0%" stopColor="#1D6868"/>
+     <stop offset="100%" stopColor="#0E444D"/>
+    </linearGradient>
+    <linearGradient id="wsPaper" x1="0" y1="0" x2="1" y2="1">
+     <stop offset="0%" stopColor="#F5FFFC"/>
+     <stop offset="100%" stopColor="#D4F0EC"/>
+    </linearGradient>
+    <linearGradient id="wsLeaf" x1="0" y1="1" x2="1" y2="0">
+     <stop offset="0%" stopColor="#26A68D"/>
+     <stop offset="100%" stopColor="#B8F7C8"/>
+    </linearGradient>
+    <linearGradient id="wsPen" x1="0" y1="0" x2="1" y2="1">
+     <stop offset="0%" stopColor="#134C5C"/>
+     <stop offset="50%" stopColor="#279A8F"/>
+     <stop offset="100%" stopColor="#94F2DC"/>
+    </linearGradient>
+   </defs>
+   {/* Soft glowing backdrop leaves */}
+   <g opacity="0.88">
+    <path d="M88 136 C60 128, 34 106, 28 84 C54 84, 78 102, 88 136 Z" fill="url(#wsLeaf)"/>
+    <path d="M96 132 C72 108, 60 76, 66 52 C88 64, 102 96, 96 132 Z" fill="url(#wsLeaf)" opacity="0.82"/>
+    <path d="M98 140 C74 142, 48 134, 34 118 C58 112, 82 122, 98 140 Z" fill="#64D6B8" opacity="0.72"/>
+   </g>
+   {/* Tilted Clipboard */}
+   <g transform="translate(92 14) rotate(7)">
+    <rect x="0" y="10" width="112" height="134" rx="14" fill="url(#wsBoardBg)" stroke="#7EEAD4" strokeOpacity="0.45" strokeWidth="1.4"/>
+    <rect x="8" y="18" width="96" height="118" rx="9" fill="url(#wsPaper)"/>
+    {/* Clip */}
+    <rect x="33" y="2" width="46" height="22" rx="7" fill="#D5F4EC" stroke="#7ED8C8" strokeWidth="1.2"/>
+    <circle cx="56" cy="11" r="3.5" fill="#136F68"/>
+    {/* Checklist rows */}
+    {[38,66,94].map((y,idx)=>(
+     <g key={y}>
+      <rect x="19" y={y} width="18" height="18" rx="4.5" fill={idx<2?'#149483':'#8ED8CB'}/>
+      <polyline points={`23,${y+9} 27,${y+13} 33,${y+5}`} fill="none" stroke="#FFFFFF" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"/>
+      <rect x="44" y={y+3} width={idx===1?46:50} height="4.5" rx="2.2" fill="#8FB5BF" fillOpacity="0.65"/>
+      <rect x="44" y={y+11} width={idx===2?30:38} height="3.8" rx="1.9" fill="#A9C8D0" fillOpacity="0.55"/>
+     </g>
+    ))}
+   </g>
+   {/* Sleek Pen */}
+   <g transform="translate(148 118) rotate(-42)">
+    <rect x="0" y="0" width="84" height="11" rx="5.5" fill="url(#wsPen)"/>
+    <polygon points="0,1.5 -13,5.5 0,9.5" fill="#E8FFF8"/>
+    <polygon points="-9,4.2 -13,5.5 -9,6.8" fill="#0B3B48"/>
+    <rect x="66" y="1.5" width="6" height="8" rx="1" fill="#E8FFF8" fillOpacity="0.75"/>
+   </g>
+  </svg>
+ );
+}
+
+function SidebarHelpIllustration(){
+ return (
+  <svg viewBox="0 0 132 80" className="mx-auto h-16 w-28" aria-hidden="true">
+   <defs>
+    <linearGradient id="wsHelpScr" x1="0" y1="0" x2="1" y2="1">
+     <stop offset="0%" stopColor="#6EF0D6"/>
+     <stop offset="100%" stopColor="#0E8878"/>
+    </linearGradient>
+    <radialGradient id="wsHelpGlow" cx="54%" cy="60%" r="48%">
+     <stop offset="0%" stopColor="#5BE3C8" stopOpacity="0.4"/>
+     <stop offset="100%" stopColor="#5BE3C8" stopOpacity="0"/>
+    </radialGradient>
+   </defs>
+   <ellipse cx="66" cy="54" rx="46" ry="18" fill="url(#wsHelpGlow)"/>
+   <g transform="translate(46 14) skewY(-3)">
+    <rect x="0" y="0" width="64" height="40" rx="5" fill="#17314A" stroke="#76A7C9" strokeWidth="1.4"/>
+    <rect x="4" y="4" width="56" height="32" rx="2.5" fill="url(#wsHelpScr)"/>
+    <circle cx="32" cy="20" r="8.5" fill="#FFFFFF" fillOpacity="0.22"/>
+    <polygon points="29,15 29,25 38,20" fill="#FFFFFF"/>
+   </g>
+   <path d="M36 53h74l-5 8H41l-5-8Z" fill="#D9E8F2"/>
+   <rect x="18" y="43" width="36" height="8.5" rx="2.2" fill="#F2B94B"/>
+   <rect x="20" y="35" width="32" height="8" rx="2.2" fill="#2B5278"/>
+   <rect x="22" y="27.5" width="29" height="8" rx="2.2" fill="#17A28E"/>
+  </svg>
+ );
+}
+
+function FieldIcon({fieldId,fieldType}:{fieldId:string;fieldType:string}){
+ const id=fieldId.toLowerCase();
+ if(id.includes('masalah')||id.includes('problem')||id.includes('issue')){
+  return <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"/><path d="M12 7v4M12 14h.01"/></svg>;
+ }
+ if(id.includes('tindakan')||id.includes('action')||id.includes('aksi')){
+  return <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/></svg>;
+ }
+ if(id.includes('pic')||id.includes('penanggung')||id.includes('owner')){
+  return <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>;
+ }
+ if(id.includes('indikator')||id.includes('metric')||id.includes('kpi')){
+  return <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-6"/></svg>;
+ }
+ if(id.includes('target')||fieldType==='date'){
+  return <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>;
+ }
+ if(id.includes('bukti')||id.includes('evidence')||id.includes('dokumen')){
+  return <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg>;
+ }
+ return <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>;
+}
+
 export default function Worksheets(){
  const id=useParams<{classId:string}>().classId;
  const [list,setList]=useState<Worksheet[]>([]);
  const [branding,setBranding]=useState<Partial<ClassThemeBranding>|null>(null);
+ const [participant,setParticipant]=useState<ParticipantInfo|null>(null);
  const [drafts,setDrafts]=useState<Record<string,Record<string,unknown>>>({});
  const [dirty,setDirty]=useState<Record<string,boolean>>({});
  const revisions=useRef<Record<string,number>>({});
@@ -33,29 +145,46 @@ export default function Worksheets(){
  const [active,setActive]=useState('');
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState('');
  const [message,setMessage]=useState('');
+ const [sidebarOpen,setSidebarOpen]=useState(false);
+ const [helpOpen,setHelpOpen]=useState(false);
+ const [topbarMenu,setTopbarMenu]=useState<'none'|'notif'|'user'>('none');
+
  const current=list.find(x=>x.id===active);
+
  async function load(){
   try{
    const res=await fetch('/api/class/'+id+'/worksheets',{cache:'no-store'});
    if(!res.ok)throw Error(res.status===403?'Sesi tidak berlaku untuk kelas ini.':'Lembar kerja tidak tersedia.');
-   const x=await res.json() as {worksheets:Worksheet[];branding?:Partial<ClassThemeBranding>};
+   const x=await res.json() as {worksheets:Worksheet[];branding?:Partial<ClassThemeBranding>;participant?:ParticipantInfo};
    setList(x.worksheets);
    if(x.branding)setBranding(x.branding);
+   if(x.participant)setParticipant(x.participant);
    setDrafts(prev=>{
     const next={...prev};
-    for(const w of x.worksheets) if(!(w.id in next))next[w.id]=initData(w);
+    for(const w of x.worksheets)if(!(w.id in next))next[w.id]=initData(w);
     return next;
    });
    setActive(prev=>prev||x.worksheets[0]?.id||'');
   }catch(e){setError(e instanceof Error?e.message:'Gagal memuat');}
   finally{setLoading(false);}
  }
+
  useEffect(()=>{void load();},[id]);
+
+ useEffect(()=>{
+  function onKey(e:KeyboardEvent){
+   if(e.key==='Escape'){setHelpOpen(false);setTopbarMenu('none');setSidebarOpen(false);}
+  }
+  window.addEventListener('keydown',onKey);
+  return()=>window.removeEventListener('keydown',onKey);
+ },[]);
+
  function update(wsId:string,key:string,value:unknown){
   revisions.current[wsId]=(revisions.current[wsId]||0)+1;
   setDrafts(prev=>({...prev,[wsId]:{...(prev[wsId]||{}),[key]:value}}));
   setDirty(prev=>({...prev,[wsId]:true}));
  }
+
  async function write(ws:Worksheet,submit:boolean){
   const revision=revisions.current[ws.id]||0;
   if(submit)submitInProgress.current[ws.id]=true;
@@ -82,145 +211,464 @@ export default function Worksheets(){
   }catch(e){setError(e instanceof Error?e.message:'Gagal menyimpan');}
   finally{if(submit){submitInProgress.current[ws.id]=false;setBusy(false);}}
  }
+
  useEffect(()=>{
   if(!current||current.status==='submitted'||!dirty[current.id]||submitInProgress.current[current.id])return;
   const timer=setTimeout(()=>{void write(current,false);},1400);
   return()=>clearTimeout(timer);
- // Autosave only when current draft values change, not on each keypress of unrelated worksheets.
  // eslint-disable-next-line react-hooks/exhaustive-deps
  },[drafts,active]);
+
  function renderField(f:Field,value:unknown,onChange:(v:unknown)=>void,prefix:string){
   const key=prefix+'-'+f.id;
-  if(f.type==='checkbox')
-   return <label key={key} className={'worksheet-option '+(value===true?'is-selected':'')}>
-    <input type="checkbox" className="worksheet-option-checkbox" checked={value===true}
-     onChange={e=>onChange(e.target.checked)} disabled={current?.status==='submitted'}/>
-    <span className="worksheet-option-label">{f.label}</span></label>;
-  return <div key={key} className="worksheet-field"><label htmlFor={key} className="field-label">
-   {f.label}{f.required?<span className="ml-1 text-brick">*</span>:null}</label>
-   {f.type==='textarea'?<textarea id={key} value={String(value??'')} maxLength={3000}
-     onChange={e=>onChange(e.target.value)} disabled={current?.status==='submitted'}
-     placeholder={f.hint||''} className="field-input field-area worksheet-input"/>:
-    f.type==='select'?<select id={key} className="field-input worksheet-input" value={String(value??'')}
-     onChange={e=>onChange(e.target.value)} disabled={current?.status==='submitted'}>
-     <option value="">Pilih jawaban</option>
-     {(f.options||[]).map(o=><option value={o} key={o}>{o}</option>)}</select>:
-    f.type==='multiselect'?<fieldset id={key} className="worksheet-multi-options">
-      <legend className="sr-only">{f.label}</legend>{(f.options||[]).map(o=>{
-       const checked=Array.isArray(value)&&value.includes(o);
-       return <label key={o} className={'worksheet-option '+(checked?'is-selected':'')}>
-        <input type="checkbox" className="worksheet-option-checkbox"
-         checked={checked} disabled={current?.status==='submitted'}
-         onChange={e=>{
-          const previous=Array.isArray(value)?value as string[]:[];
-          onChange(e.target.checked?[...previous,o]:previous.filter(x=>x!==o));
-         }}/>
-        <span className="worksheet-option-label">{o}</span></label>;
-      })}</fieldset>:
-    <input id={key} className="field-input worksheet-input" type={f.type==='date'?'date':'text'}
-     maxLength={3000} value={String(value??'')} disabled={current?.status==='submitted'}
-     onChange={e=>onChange(e.target.value)} placeholder={f.hint||''}/>}
-  </div>;
+  if(f.type==='checkbox'){
+   return (
+    <label key={key} className={'worksheet-option '+(value===true?'is-selected':'')}>
+     <input type="checkbox" className="worksheet-option-checkbox" checked={value===true}
+      onChange={e=>onChange(e.target.checked)} disabled={current?.status==='submitted'}/>
+     <span className="worksheet-option-label">{f.label}</span>
+    </label>
+   );
+  }
+  const strVal=String(value??'');
+  const maxDisplay=strVal.length>500?3000:500;
+  return (
+   <div key={key} className="ws-field-row">
+    <span className="ws-field-icon">
+     <FieldIcon fieldId={f.id} fieldType={f.type}/>
+    </span>
+    <div className="ws-field-body">
+     <label htmlFor={key} className="ws-field-label">
+      {f.label}{f.required?<span className="ml-1 text-[#d1492f]">*</span>:null}
+     </label>
+     {f.type==='textarea'?(
+      <div className="relative">
+       <textarea id={key} value={strVal} maxLength={3000}
+        onChange={e=>onChange(e.target.value)} disabled={current?.status==='submitted'}
+        placeholder={f.hint||''} className="field-input ws-input ws-textarea"/>
+       <span className="ws-char-count" aria-hidden="true">{strVal.length}/{maxDisplay}</span>
+      </div>
+     ):f.type==='select'?(
+      <select id={key} className="field-input ws-input" value={strVal}
+       onChange={e=>onChange(e.target.value)} disabled={current?.status==='submitted'}>
+       <option value="">Pilih jawaban</option>
+       {(f.options||[]).map(o=><option value={o} key={o}>{o}</option>)}
+      </select>
+     ):f.type==='multiselect'?(
+      <fieldset id={key} className="worksheet-multi-options">
+       <legend className="sr-only">{f.label}</legend>
+       {(f.options||[]).map(o=>{
+        const checked=Array.isArray(value)&&value.includes(o);
+        return (
+         <label key={o} className={'worksheet-option '+(checked?'is-selected':'')}>
+          <input type="checkbox" className="worksheet-option-checkbox"
+           checked={checked} disabled={current?.status==='submitted'}
+           onChange={e=>{
+            const previous=Array.isArray(value)?value as string[]:[];
+            onChange(e.target.checked?[...previous,o]:previous.filter(x=>x!==o));
+           }}/>
+          <span className="worksheet-option-label">{o}</span>
+         </label>
+        );
+       })}
+      </fieldset>
+     ):(
+      <input id={key} className="field-input ws-input" type={f.type==='date'?'date':'text'}
+       maxLength={3000} value={strVal} disabled={current?.status==='submitted'}
+       onChange={e=>onChange(e.target.value)} placeholder={f.hint||''}/>
+     )}
+    </div>
+   </div>
+  );
  }
+
  const data=current?drafts[current.id]||{}:{};
  const redflags=(data.red_flags||[]) as RedFlag[];
  const group=current?.payload.repeatable_group;
  const initiatives=Array.isArray(data.initiatives)?data.initiatives as Record<string,unknown>[]:[];
- return <main className="trainlive-worksheet min-h-screen pb-16" data-tl-theme={normalizeThemePreset(branding?.themePreset)}>
-  <header className="worksheet-topbar">
-   <div className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-4 py-4 sm:px-6">
-    <a href={'/class/'+id} className="participant-brand" aria-label="TrainLive — aktivitas kelas">
-     <span className="participant-brand-mark" aria-hidden="true"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 13h4l3-8 4 14 3-6h2"/></svg></span>
-     <span>Train<span className="participant-brand-accent">Live</span></span>
-    </a>
-    <span className="worksheet-topbar-label">{branding?.trainingTitle?branding.trainingTitle.toUpperCase():'RUANG PESERTA'} <span className="hidden sm:inline">· LEMBAR KERJA</span></span>
-   </div>
-  </header>
-  <div className="mx-auto max-w-5xl px-4 pb-16 pt-5 sm:px-6 sm:pt-8">
-   <a href={'/class/'+id} className="worksheet-back-link">
-    <span className="worksheet-back-icon" aria-hidden="true"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="m15 18-6-6 6-6"/></svg></span>
-    <span>Kembali ke aktivitas</span>
-   </a>
-   <section className="worksheet-hero" aria-label="Informasi lembar kerja">
-    <span className="worksheet-eyebrow">✦ AKTIVITAS INDIVIDU</span>
-    <h1>Lembar kerja <span>pribadi.</span></h1>
-    <p>Refleksikan praktik layanan terbaik Anda. Jawaban disimpan otomatis sebagai draf dan akan terkunci setelah dikirim.</p>
-    <div className="worksheet-hero-stats">
-     <span><strong>+20</strong> poin per lembar</span>
-     <span><strong>{list.filter(w=>w.status==='submitted').length}/{list.length}</strong> sudah dikirim</span>
+ const submittedCount=list.filter(w=>w.status==='submitted').length;
+ const pendingCount=Math.max(0,list.length-submittedCount);
+ const progressPct=list.length?Math.round((100*submittedCount)/list.length):0;
+ const participantName=participant?.displayName||'Peserta';
+
+ return (
+  <div className="ws-shell" data-tl-theme={normalizeThemePreset(branding?.themePreset)}>
+   {sidebarOpen&&<div className="lms-backdrop lg:hidden" onClick={()=>setSidebarOpen(false)} aria-hidden="true"/>}
+
+   {/* Left Dark Navigation Sidebar */}
+   <aside className={'ws-sidebar'+(sidebarOpen?' is-open':'')} aria-label="Menu Ruang Peserta">
+    <div className="flex items-start justify-between gap-2">
+     <a href={'/class/'+id} className="lrn-brand">
+      <span className="lrn-brand-mark" aria-hidden="true">
+       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="m8 5 11 7-11 7V5Z" strokeLinejoin="round"/></svg>
+      </span>
+      <span>
+       <span className="lrn-brand-title">Train<span className="lrn-brand-accent">Live</span></span>
+       <span className="lrn-brand-sub">LMS</span>
+      </span>
+     </a>
+     <button type="button" onClick={()=>setSidebarOpen(false)} className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden" aria-label="Tutup menu navigasi">
+      <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>
+     </button>
     </div>
-   </section>
-   {error&&<div role="alert" className="worksheet-feedback is-error">{error}</div>}
-   {message&&<div role="status" className="worksheet-feedback is-success">{message}</div>}
-   {loading?<p className="worksheet-loading" role="status">Memuat lembar kerja…</p>:
-   <div className="worksheet-grid">
-    <nav aria-label="Pilihan lembar kerja" className="worksheet-tabs">
-     {list.map(w=><button key={w.id} type="button" onClick={()=>{setActive(w.id);setError('');setMessage('');}}
-      aria-current={w.id===active?'page':undefined}
-      className={'worksheet-tab '+(active===w.id?'is-active':'')}>
-      <strong>{w.ws_key}</strong>
-      <small>{w.status==='submitted'?'✓ Sudah dikirim':'Belum dikirim'}</small>
-     </button>)}
+
+    <nav className="lrn-nav" aria-label="Navigasi peserta">
+     <a href={'/class/'+id} className="lrn-nav-item">
+      <svg className="h-4 w-4 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>
+      <span>Beranda</span>
+     </a>
+
+     <a href={'/class/'+id} className="lrn-nav-item justify-between">
+      <span className="flex items-center gap-2.5">
+       <svg className="h-4 w-4 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M8 9h8M8 13h6"/></svg>
+       <span>Kelas Saya</span>
+      </span>
+     </a>
+
+     <button type="button" onClick={()=>setSidebarOpen(false)} className="lrn-nav-item is-active">
+      <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="m9 14 2 2 4-4"/></svg>
+      <span>Lembar Kerja</span>
+     </button>
+
+     {LMS_ENABLED&&(
+      <a href={'/class/'+id+'/learn'} className="lrn-nav-item">
+       <svg className="h-4 w-4 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2Z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7Z"/></svg>
+       <span>Materi &amp; Modul</span>
+      </a>
+     )}
+
+     <button type="button" onClick={()=>{setSidebarOpen(false);document.getElementById('progres-aktivitas')?.scrollIntoView({behavior:'smooth'});}} className="lrn-nav-item">
+      <svg className="h-4 w-4 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M3 3v18h18"/><path d="M7 16v-4M12 16V8M17 16v-6"/></svg>
+      <span>Progres Belajar</span>
+     </button>
+
+     <a href={LMS_ENABLED?'/class/'+id+'/learn':'/class/'+id} className="lrn-nav-item">
+      <svg className="h-4 w-4 shrink-0 opacity-85" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><circle cx="12" cy="8" r="5"/><path d="M9 13 7 22l5-3 5 3-2-9"/></svg>
+      <span>Sertifikat</span>
+     </a>
     </nav>
-    {current&&<section className="worksheet-card">
-     <div className="worksheet-card-meta">
-      <span className="worksheet-module">MODUL {current.module_no} · SLIDE {current.slide_ref??'—'}</span>
-      <span className={current.status==='submitted'?'worksheet-due is-submitted':'worksheet-due'}>
-       {current.status==='submitted'?'✓ Terkirim':'Batas: '+new Date(current.due_at).toLocaleString('id-ID',{timeZone:'Asia/Makassar'})+' WITA'}</span>
+
+    {/* Sidebar Help Card */}
+    <div className="lrn-guide-card">
+     <SidebarHelpIllustration/>
+     <h3>Butuh Bantuan?</h3>
+     <p>Panduan pengisian lembar kerja, penyimpanan draf, dan pengumpulan TrainLive.</p>
+     <button type="button" onClick={()=>{setHelpOpen(true);setSidebarOpen(false);}} className="lrn-guide-btn">
+      <span>Lihat Bantuan</span>
+      <span aria-hidden="true">→</span>
+     </button>
+    </div>
+   </aside>
+
+   {/* Right Main Workspace */}
+   <div className="ws-main-col">
+    {/* Sticky Top Utility Bar */}
+    <header className="ws-topbar">
+     <div className="flex min-w-0 items-center gap-2.5">
+      <button type="button" onClick={()=>setSidebarOpen(true)} className="lms-icon-btn lg:hidden" aria-label="Buka menu navigasi">
+       <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+      </button>
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs">
+       <a href={'/class/'+id} className="font-semibold text-[#5a7384] no-underline hover:text-[#0b7a6b]">Ruang Peserta</a>
+       <span className="text-slate-300" aria-hidden="true">/</span>
+       <span className="font-extrabold text-[#0b2338]">Lembar Kerja</span>
+      </nav>
      </div>
-     <h2 className="worksheet-card-title">{current.title}</h2>
-     {current.payload.note&&<p className="worksheet-note">{current.payload.note}</p>}
-     {current.ws_key==='LK2'?
-      <div className="worksheet-redflags">{redflags.length?
-       redflags.map(r=><article key={r.key} className="worksheet-redflag">
-        <h3 className="font-bold">{r.key} · {r.is_correct?'Benar':'Belum tepat'}</h3>
-        <p className="mt-2 text-sm">{r.scenario}</p>
-        <p className="mt-3 text-sm">Jawaban Anda: <strong>{r.participant_choice}</strong> · Kunci: <strong>{r.correct_option}</strong></p>
-        <p className="mt-2 text-sm text-slate-600">{r.explanation}</p>
-        <p className="mt-2 text-xs text-teal">{r.legal_basis}</p>
-       </article>):<p className="worksheet-empty">
-        Red Flag Sheet akan terbentuk otomatis setelah Anda menjawab RF1–RF4 dan seluruh jawabannya dibahas fasilitator.
-       </p>}</div>:
-     <>
-      <p className="worksheet-warning"><span aria-hidden="true">ⓘ</span>{warning}</p>
-      <div className="worksheet-fields">
-       {group?
-        <>{initiatives.map((initiative,i)=><fieldset key={i} className="worksheet-initiative">
-         <legend className="px-2 font-bold">Inisiatif {i+1}</legend><div className="space-y-4">
-          {group.fields.map(f=>renderField(f,initiative[f.id],v=>{
-           const next=initiatives.map((row,j)=>i===j?{...row,[f.id]:v}:row);
-           update(current.id,'initiatives',next);
-          },current.ws_key+'-'+i))}</div>
-         {current.status!=='submitted'&&initiatives.length>group.min&&
-          <button type="button" className="worksheet-remove"
-           onClick={()=>update(current.id,'initiatives',initiatives.filter((_,j)=>j!==i))}>Hapus inisiatif</button>}
-        </fieldset>)}
-        {current.status!=='submitted'&&initiatives.length<group.max&&
-         <button type="button" className="worksheet-add"
-          onClick={()=>update(current.id,'initiatives',[...initiatives,initialGroup()])}>+ Tambah inisiatif</button>}</>:
-        (current.payload.fields||[]).map(f=>renderField(f,data[f.id],v=>update(current.id,f.id,v),current.ws_key))}
+
+     <div className="lms-topbar-actions">
+      <div className="relative">
+       <button type="button" onClick={()=>setTopbarMenu(m=>m==='notif'?'none':'notif')} className="lms-icon-btn" aria-label="Status lembar kerja" aria-expanded={topbarMenu==='notif'}>
+        <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        {pendingCount>0&&<span className="lms-badge-count">{pendingCount}</span>}
+       </button>
+       {topbarMenu==='notif'&&(
+        <div className="lms-popover" role="dialog" aria-label="Ringkasan lembar kerja">
+         <p className="text-xs font-extrabold text-slate-900">Progres Lembar Kerja</p>
+         <p className="mt-1.5 text-xs text-slate-600">
+          {submittedCount} dari {list.length} lembar kerja telah dikirim.
+          {pendingCount>0?` Masih ada ${pendingCount} lembar yang belum dikirim.`:' Semua lembar kerja selesai!'}
+         </p>
+        </div>
+       )}
       </div>
-      {current.payload.disclaimer&&<p className="worksheet-disclaimer">{current.payload.disclaimer}</p>}
-      {current.status!=='submitted'&&<div className="worksheet-action-area">
-       <p className="worksheet-save-caption"><span aria-hidden="true">✓</span> Perubahan tersimpan otomatis saat koneksi tersedia</p>
-       <div className="worksheet-actions">
-        <button type="button" className="worksheet-save-button"
-         onClick={()=>void write(current,false)} disabled={busy}>
-         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round"><path d="M5 4h12l3 3v13H4V4h1zM8 4v6h8V4M8 20v-7h8v7"/></svg>
-         Simpan draf
-        </button>
-        <button type="button" disabled={busy} className="worksheet-submit-button"
-         onClick={()=>{
-          if(window.confirm('Kirim lembar kerja? Setelah terkirim, isian tidak dapat diubah.'))void write(current,true);
-         }}>
-         {busy?'Mengirim…':'Kirim Lembar Kerja'}
-         <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
-        </button>
+
+      <button type="button" onClick={()=>{setTopbarMenu('none');setHelpOpen(true);}} className="lms-icon-btn" aria-label="Buka panduan lembar kerja">
+       <svg className="h-[18px] w-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg>
+      </button>
+
+      <div className="relative">
+       <button type="button" onClick={()=>setTopbarMenu(m=>m==='user'?'none':'user')} className="lms-admin-btn" aria-expanded={topbarMenu==='user'}>
+        <span className="lms-admin-avatar" aria-hidden="true">
+         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </span>
+        <span className="hidden max-w-[130px] truncate sm:inline">{participantName}</span>
+        <svg className="h-3.5 w-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><path d="m6 9 6 6 6-6"/></svg>
+       </button>
+       {topbarMenu==='user'&&(
+        <div className="lms-popover w-52" role="menu">
+         <div className="border-b border-slate-100 px-2 pb-2">
+          <p className="truncate text-xs font-extrabold text-slate-900">{participantName}</p>
+          {participant?.unit&&<p className="truncate text-[11px] text-slate-500">{participant.unit}</p>}
+         </div>
+         <a href={'/class/'+id} className="mt-1 block rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:text-teal-700">← Kembali ke Aktivitas</a>
+         {LMS_ENABLED&&<a href={'/class/'+id+'/learn'} className="block rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:text-teal-700">Belajar Mandiri (LMS)</a>}
+        </div>
+       )}
+      </div>
+     </div>
+    </header>
+
+    {/* Main Worksheet Workspace (<main> preserved for Playwright tests & landmarks) */}
+    <main className="ws-content" onClick={()=>{if(topbarMenu!=='none')setTopbarMenu('none');}}>
+     <a href={'/class/'+id} className="ws-back-link">
+      <span className="ws-back-circle" aria-hidden="true">
+       <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+      </span>
+      <span>Kembali ke Aktivitas</span>
+     </a>
+
+     {/* Dark Teal-Navy Hero Banner */}
+     <section className="ws-hero" aria-label="Informasi lembar kerja">
+      <div className="ws-hero-copy">
+       <span className="ws-hero-pill">AKTIVITAS INDIVIDU</span>
+       <h1>Lembar Kerja <span>Pribadi</span></h1>
+       <p>Refleksikan praktik layanan terbaik Anda. Jawaban disimpan otomatis sebagai draf dan akan terkunci setelah dikirim.</p>
+       <div className="ws-hero-stats">
+        <span className="ws-hero-stat">
+         <svg className="h-3.5 w-3.5 text-[#75edd8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><polygon points="12 2 2 7 12 12 22 7 12 2"/><polyline points="2 12 12 17 22 12"/><polyline points="2 17 12 22 22 17"/></svg>
+         <span>+20 poin per lembar</span>
+        </span>
+        <span className="ws-hero-stat">
+         <svg className="h-3.5 w-3.5 text-[#75edd8]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true"><circle cx="12" cy="12" r="9"/><polyline points="8.5 12.5 11 15 16 9.5"/></svg>
+         <span>{submittedCount}/{list.length} sudah dikirim</span>
+        </span>
        </div>
-      </div>}
-     </>}
-    </section>}
-   </div>}
+      </div>
+
+      <div className="ws-hero-art">
+       <HeroClipboardIllustration/>
+      </div>
+     </section>
+
+     {error&&<div role="alert" className="mt-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm font-semibold text-rose-900">{error}</div>}
+     {message&&<div role="status" className="mt-4 rounded-xl border border-teal-200 bg-teal-50 px-4 py-3 text-sm font-semibold text-teal-900">{message}</div>}
+
+     {loading?(
+      <div className="ws-panel mt-5 py-8 text-center text-sm font-semibold text-slate-600" role="status">Memuat lembar kerja…</div>
+     ):(
+      <div className="ws-layout">
+       {/* Left Column: Daftar Lembar Kerja + Progres Aktivitas */}
+       <div className="space-y-4">
+        <section className="ws-panel" aria-label="Daftar Lembar Kerja">
+         <h2 className="text-[14px] font-extrabold text-[#0b2338]">Daftar Lembar Kerja (LK)</h2>
+         <p className="mt-1 text-[11.5px] leading-relaxed text-[#647b8c]">Pilih modul untuk mengerjakan lembar kerja.</p>
+
+         <nav aria-label="Pilihan lembar kerja" className="mt-3.5 space-y-1.5">
+          {list.map(w=>{
+           const isCurrent=active===w.id;
+           const isSubmitted=w.status==='submitted';
+           const subLabel=isSubmitted?'Sudah dikirim':isCurrent?'Sedang dikerjakan':'Belum dikirim';
+           return (
+            <button key={w.id} type="button" onClick={()=>{setActive(w.id);setError('');setMessage('');}}
+             aria-current={isCurrent?'page':undefined}
+             className={'ws-list-btn '+(isCurrent?'is-active':'')}>
+             <span className="flex min-w-0 items-center gap-2.5">
+              <span className={'ws-list-icon '+(isSubmitted?'is-submitted':'')} aria-hidden="true">
+               {isSubmitted?(
+                <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3"><polyline points="20 6 9 17 4 12"/></svg>
+               ):(
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+               )}
+              </span>
+              <span className="min-w-0">
+               <strong className="block text-[13px] font-extrabold leading-tight">{w.ws_key}</strong>
+               <small className={'block text-[11px] font-medium '+(isCurrent?'text-[#d2f9f0]':'text-[#647d8d]')}>{subLabel}</small>
+              </span>
+             </span>
+             {!isSubmitted&&<span className="ws-list-radio" aria-hidden="true"/>}
+            </button>
+           );
+          })}
+         </nav>
+        </section>
+
+        {/* Progres Aktivitas Card */}
+        <section id="progres-aktivitas" className="ws-panel scroll-mt-20" aria-label="Progres aktivitas lembar kerja">
+         <div className="flex items-center gap-2">
+          <span className="grid h-6 w-6 place-items-center rounded-full bg-[#e4f5f0] text-[#0b7a6b]" aria-hidden="true">
+           <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+          </span>
+          <h2 className="text-[13.5px] font-extrabold text-[#0b2338]">Progres Aktivitas</h2>
+         </div>
+
+         <p className="mt-3 flex items-baseline gap-1.5">
+          <strong className="text-xl font-black tracking-tight text-[#0b2338]">{submittedCount}/{list.length}</strong>
+          <span className="text-xs font-semibold text-[#5e7787]">Lembar selesai</span>
+         </p>
+
+         <div className="mt-2.5 flex items-center gap-3">
+          <div className="lrn-progress-track flex-1" role="progressbar" aria-label="Progres penyelesaian lembar kerja" aria-valuemin={0} aria-valuemax={100} aria-valuenow={progressPct}>
+           <div className="lrn-progress-fill" style={{width:progressPct+'%'}}/>
+          </div>
+          <span className="text-xs font-extrabold text-[#0b2338]">{progressPct}%</span>
+         </div>
+        </section>
+       </div>
+
+       {/* Right Column: Active Worksheet Form */}
+       {current&&(
+        <section className="ws-form-card" aria-labelledby="ws-active-title">
+         <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-[10.5px] font-extrabold uppercase tracking-[0.12em] text-[#0c7d6e]">
+           MODUL {current.module_no} · SLIDE {current.slide_ref??'—'}
+          </span>
+          {current.status==='submitted'?(
+           <span className="inline-flex items-center gap-1.5 rounded-full bg-[#dff6ec] px-3 py-1 text-xs font-extrabold text-[#087a60]">
+            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
+            <span>Terkirim</span>
+           </span>
+          ):(
+           <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#556f80]">
+            <svg className="h-3.5 w-3.5 text-[#3e5c6e]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+            <span>Batas: {new Date(current.due_at).toLocaleString('id-ID',{day:'2-digit',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Asia/Makassar'})} WITA</span>
+           </span>
+          )}
+         </div>
+
+         <h2 id="ws-active-title" className="mt-1.5 text-2xl font-extrabold tracking-tight text-[#0b2338]">{current.title}</h2>
+         {current.payload.note&&<p className="mt-3 rounded-xl border border-[#e3eef0] bg-[#f7fbfb] px-4 py-3 text-xs leading-relaxed text-[#547080]">{current.payload.note}</p>}
+
+         {current.ws_key==='LK2'?(
+          <div className="mt-5 space-y-3">
+           {redflags.length?redflags.map(r=>(
+            <article key={r.key} className="rounded-xl border border-[#e0ecee] bg-[#fbfefe] p-4">
+             <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-extrabold text-[#0b2338]">{r.key}</h3>
+              <span className={'rounded-full px-2.5 py-0.5 text-[11px] font-extrabold '+(r.is_correct?'bg-[#dff6ec] text-[#087a60]':'bg-amber-100 text-amber-900')}>
+               {r.is_correct?'✓ Benar':'Belum tepat'}
+              </span>
+             </div>
+             <p className="mt-2 text-xs leading-relaxed text-[#2d495b]">{r.scenario}</p>
+             <p className="mt-2.5 text-xs text-[#4b6677]">Jawaban Anda: <strong className="text-[#0b2338]">{r.participant_choice}</strong> · Kunci: <strong className="text-[#0b7a6b]">{r.correct_option}</strong></p>
+             {r.explanation&&<p className="mt-2 text-xs leading-relaxed text-slate-600">{r.explanation}</p>}
+             {r.legal_basis&&<p className="mt-1.5 text-[11px] font-bold text-[#0b7a6b]">{r.legal_basis}</p>}
+            </article>
+           )):(
+            <p className="rounded-xl border border-dashed border-[#c5e2de] bg-[#f5fbf9] p-5 text-xs leading-relaxed text-[#587584]">
+             Red Flag Sheet akan terbentuk otomatis setelah Anda menjawab RF1–RF4 dan seluruh jawabannya dibahas fasilitator.
+            </p>
+           )}
+          </div>
+         ):(
+          <>
+           <p className="ws-warning-bar">
+            <svg className="h-4 w-4 shrink-0 text-[#b7790c]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            <span>{warning}</span>
+           </p>
+
+           <div className="mt-5 space-y-6">
+            {group?(
+             <>
+              {initiatives.map((initiative,i)=>(
+               <fieldset key={i} className="ws-initiative-block">
+                <legend className="sr-only">Inisiatif {i+1}</legend>
+                <div className="ws-initiative-bar">
+                 <span className="ws-initiative-badge">
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1.2" fill="currentColor"/></svg>
+                  <span>Inisiatif {i+1}</span>
+                 </span>
+                 {current.status!=='submitted'&&initiatives.length>group.min&&(
+                  <button type="button" onClick={()=>update(current.id,'initiatives',initiatives.filter((_,j)=>j!==i))}
+                   className="rounded-lg border border-rose-200 bg-white px-2.5 py-1 text-[11px] font-bold text-rose-700 hover:bg-rose-50">
+                   Hapus inisiatif
+                  </button>
+                 )}
+                </div>
+
+                <div className="space-y-4">
+                 {group.fields.map(f=>renderField(f,initiative[f.id],v=>{
+                  const next=initiatives.map((row,j)=>i===j?{...row,[f.id]:v}:row);
+                  update(current.id,'initiatives',next);
+                 },current.ws_key+'-'+i))}
+                </div>
+               </fieldset>
+              ))}
+
+              {current.status!=='submitted'&&initiatives.length<group.max&&(
+               <button type="button" className="ws-add-btn"
+                onClick={()=>update(current.id,'initiatives',[...initiatives,initialGroup()])}>
+                + Tambah Inisiatif
+               </button>
+              )}
+             </>
+            ):(
+             <div className="space-y-4">
+              {(current.payload.fields||[]).map(f=>renderField(f,data[f.id],v=>update(current.id,f.id,v),current.ws_key))}
+             </div>
+            )}
+           </div>
+
+           {current.payload.disclaimer&&(
+            <p className="mt-5 rounded-xl border border-[#f5e3b3] bg-[#fffaf0] px-4 py-3 text-xs leading-relaxed text-[#855c1d]">
+             {current.payload.disclaimer}
+            </p>
+           )}
+
+           {current.status!=='submitted'&&(
+            <div className="mt-6 border-t border-[#e8f0f2] pt-4">
+             <p className="flex items-center gap-2 text-xs font-semibold text-[#476475]">
+              <span className="grid h-4 w-4 shrink-0 place-items-center rounded bg-[#0a7a6b] text-white" aria-hidden="true">
+               <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3.2"><polyline points="20 6 9 17 4 12"/></svg>
+              </span>
+              <span>Perubahan tersimpan otomatis saat koneksi tersedia.</span>
+             </p>
+
+             <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
+              <button type="button" className="ws-save-btn" onClick={()=>void write(current,false)} disabled={busy}>
+               <span>Simpan Draf</span>
+              </button>
+              <button type="button" disabled={busy} className="ws-submit-btn"
+               onClick={()=>{
+                if(window.confirm('Kirim lembar kerja? Setelah terkirim, isian tidak dapat diubah.'))void write(current,true);
+               }}>
+               <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+               <span>{busy?'Mengirim…':'Kirim Lembar Kerja'}</span>
+               <span aria-hidden="true">→</span>
+              </button>
+             </div>
+            </div>
+           )}
+          </>
+         )}
+        </section>
+       )}
+      </div>
+     )}
+    </main>
+   </div>
+
+   {/* Worksheet Help Modal */}
+   {helpOpen&&(
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4 backdrop-blur-[2px]" onClick={()=>setHelpOpen(false)}>
+     <div role="dialog" aria-modal="true" aria-labelledby="ws-help-title" className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl" onClick={e=>e.stopPropagation()}>
+      <div className="flex items-start justify-between gap-3">
+       <div>
+        <p className="text-[11px] font-extrabold uppercase tracking-widest text-[#0b7a6b]">Bantuan Lembar Kerja</p>
+        <h2 id="ws-help-title" className="mt-1 text-xl font-extrabold text-slate-900">Panduan Pengisian Lembar Kerja</h2>
+       </div>
+       <button type="button" onClick={()=>setHelpOpen(false)} className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Tutup bantuan">✕</button>
+      </div>
+      <ul className="mt-4 space-y-2.5 text-xs leading-relaxed text-slate-600">
+       <li className="rounded-xl bg-slate-50 p-3"><strong className="block text-sm text-slate-900">Penyimpanan Otomatis (Draf)</strong>Setiap perubahan pada kolom isian otomatis tersimpan sebagai draf saat perangkat terhubung ke internet.</li>
+       <li className="rounded-xl bg-slate-50 p-3"><strong className="block text-sm text-slate-900">Privasi Data Nasabah</strong>Jangan menuliskan nama nasabah, nomor rekening, NIK, atau data rahasia bank pada kolom mana pun.</li>
+       <li className="rounded-xl bg-slate-50 p-3"><strong className="block text-sm text-slate-900">Pengiriman &amp; Poin</strong>Setiap lembar kerja yang berhasil dikirim bernilai <strong>+20 poin</strong> dan otomatis terkunci agar terekam pada laporan fasilitator.</li>
+      </ul>
+      <div className="mt-5 flex justify-end">
+       <button type="button" onClick={()=>setHelpOpen(false)} className="lms-btn-primary">Mengerti</button>
+      </div>
+     </div>
+    </div>
+   )}
   </div>
- </main>;
+ );
 }

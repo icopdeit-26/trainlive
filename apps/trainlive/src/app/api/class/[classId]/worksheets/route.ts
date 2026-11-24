@@ -41,7 +41,7 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
  const auth=await guardClass(classId,'participant');if(auth.response)return auth.response;
  const s=auth.session!;if(s.kind!=='participant')return NextResponse.json({error:'forbidden'},{status:403});
  try {
-  const {rows,branding}=await transaction({classId:s.classId,participantId:s.participantId},async db=>{
+  const {rows,branding,participant}=await transaction({classId:s.classId,participantId:s.participantId},async db=>{
    // Key explanations cannot be issued until all RF1–RF4 have been revealed.
    await db.query('SELECT trainlive.regenerate_lk2()');
    const rows=(await db.query(
@@ -50,9 +50,12 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
    const branding=(await db.query<{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}>(
     'SELECT client_name AS "clientName",training_title AS "trainingTitle",training_subtitle AS "trainingSubtitle",theme_preset AS "themePreset" FROM trainlive.class_session WHERE id=$1',
     [s.classId])).rows[0];
-   return {rows,branding};
+   const participant=(await db.query<{displayName:string;unit:string}>(
+    'SELECT display_name AS "displayName",unit FROM trainlive.participant WHERE id=$1 AND class_id=$2',
+    [s.participantId,s.classId])).rows[0];
+   return {rows,branding,participant};
   });
-  return NextResponse.json({worksheets:rows,branding},{headers:{'Cache-Control':'no-store'}});
+  return NextResponse.json({worksheets:rows,branding,participant},{headers:{'Cache-Control':'no-store'}});
  } catch(e){return privateError(e)}
 }
 export async function POST(req:Request,{params}:{params:Promise<{classId:string}>}){

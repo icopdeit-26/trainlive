@@ -2687,3 +2687,410 @@ button.lms-kpi-card:hover{
  .lrn-sidebar,.lrn-guide-btn,.lrn-progress-fill,.lrn-complete-btn{transition:none}
  .lrn-guide-btn:hover{transform:none}
 }
+
+/* ==========================================================================
+   Participant Worksheets — Lembar Kerja Pribadi (scoped to .ws-shell)
+   ========================================================================== */
+.ws-shell{
+ display:flex;
+ min-height:100vh;
+ background:linear-gradient(180deg,#eef5f7 0%,#f3f8fa 46%,#f6fafb 100%);
+ color:#0f273c;
+ font-size:14px;
+ overflow-x:clip;
+}
+.ws-shell button{min-height:auto}
+.ws-sidebar{
+ position:sticky;
+ top:0;
+ height:100vh;
+ width:228px;
+ flex:0 0 228px;
+ display:flex;
+ flex-direction:column;
+ padding:20px 14px 18px;
+ background:
+  radial-gradient(circle at 22% 96%,rgba(89,149,205,.32),transparent 48%),
+  linear-gradient(180deg,#081b2c 0%,#0f2940 42%,#1f4267 78%,#365d8b 100%);
+ color:#d7e5ef;
+ z-index:40;
+ overflow-y:auto;
+}
+.ws-main-col{flex:1;min-width:0;display:flex;flex-direction:column}
+.ws-topbar{
+ position:sticky;
+ top:0;
+ z-index:30;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:12px;
+ min-height:56px;
+ padding:8px 26px;
+ background:rgba(255,255,255,.96);
+ backdrop-filter:blur(8px);
+ border-bottom:1px solid #e1ecef;
+}
+.ws-content{
+ width:100%;
+ max-width:1160px;
+ margin:0 auto;
+ padding:16px 26px 48px;
+}
+.ws-back-link{
+ display:inline-flex;
+ align-items:center;
+ gap:9px;
+ margin-bottom:14px;
+ color:#132e42;
+ font-size:13px;
+ font-weight:750;
+ text-decoration:none;
+ transition:color .16s ease;
+}
+.ws-back-link:hover{color:#0a796a}
+.ws-back-circle{
+ width:28px;
+ height:28px;
+ border-radius:50%;
+ border:1px solid #d5e3e7;
+ background:#fff;
+ display:grid;
+ place-items:center;
+ color:#2f4c5e;
+ box-shadow:0 2px 6px rgba(10,40,60,.04);
+ transition:transform .16s ease,border-color .16s ease;
+}
+.ws-back-link:hover .ws-back-circle{transform:translateX(-2px);border-color:#8bc7bc;color:#0a796a}
+
+/* Hero Banner */
+.ws-hero{
+ position:relative;
+ isolation:isolate;
+ overflow:hidden;
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:20px;
+ min-height:192px;
+ padding:26px 32px;
+ border-radius:20px;
+ background:
+  radial-gradient(circle at 86% 42%,rgba(95,235,205,.26),transparent 46%),
+  linear-gradient(112deg,#072236 0%,#0b4655 56%,#127c72 100%);
+ color:#fff;
+ box-shadow:0 18px 36px rgba(7,46,60,.15);
+}
+.ws-hero-copy{position:relative;z-index:2;max-width:480px}
+.ws-hero-pill{
+ display:inline-flex;
+ align-items:center;
+ padding:4px 11px;
+ border-radius:99px;
+ background:rgba(82,226,198,.18);
+ border:1px solid rgba(128,244,220,.26);
+ color:#9df8e5;
+ font-size:10px;
+ font-weight:850;
+ letter-spacing:.14em;
+ text-transform:uppercase;
+}
+.ws-hero h1{
+ margin:10px 0 8px;
+ font-size:clamp(26px,3.4vw,34px);
+ font-weight:850;
+ letter-spacing:-.035em;
+ line-height:1.14;
+ color:#fff;
+}
+.ws-hero h1 span{color:#6cead3}
+.ws-hero-copy p{
+ font-size:13px;
+ line-height:1.58;
+ color:#cae6e5;
+ max-width:440px;
+}
+.ws-hero-stats{
+ display:flex;
+ flex-wrap:wrap;
+ gap:10px;
+ margin-top:16px;
+}
+.ws-hero-stat{
+ display:inline-flex;
+ align-items:center;
+ gap:7px;
+ padding:7px 13px;
+ border-radius:99px;
+ border:1px solid rgba(208,255,244,.22);
+ background:rgba(3,25,38,.28);
+ color:#e6fcf6;
+ font-size:11.5px;
+ font-weight:750;
+}
+.ws-hero-art{
+ position:relative;
+ z-index:2;
+ flex:none;
+ width:232px;
+ height:152px;
+ display:grid;
+ place-items:center;
+}
+
+/* Main 2-Column Worksheet Grid */
+.ws-layout{
+ display:grid;
+ grid-template-columns:248px minmax(0,1fr);
+ gap:20px;
+ align-items:start;
+ margin-top:20px;
+}
+.ws-panel{
+ background:#fff;
+ border:1px solid #e0ecef;
+ border-radius:16px;
+ box-shadow:0 8px 24px rgba(10,42,60,.044);
+ padding:18px;
+}
+.ws-list-btn{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ width:100%;
+ padding:11px 12px;
+ border-radius:12px;
+ border:1px solid transparent;
+ background:#fff;
+ color:#132f44;
+ text-align:left;
+ transition:background .16s ease,border-color .16s ease,box-shadow .16s ease;
+}
+.ws-list-btn:hover:not(.is-active){background:#f4faf8;border-color:#d8ebe6}
+.ws-list-btn.is-active{
+ background:linear-gradient(100deg,#087364 0%,#0f8e7c 100%);
+ color:#fff;
+ box-shadow:0 8px 18px rgba(9,115,100,.22);
+}
+.ws-list-icon{
+ width:26px;
+ height:26px;
+ border-radius:50%;
+ flex:none;
+ display:grid;
+ place-items:center;
+ color:#3c5768;
+}
+.ws-list-icon.is-submitted{
+ background:#0b8773;
+ color:#fff;
+}
+.ws-list-btn.is-active .ws-list-icon{color:#fff}
+.ws-list-btn.is-active .ws-list-icon.is-submitted{background:rgba(255,255,255,.22)}
+.ws-list-radio{
+ width:16px;
+ height:16px;
+ border-radius:50%;
+ flex:none;
+ border:1.6px solid #9ab0bc;
+}
+.ws-list-btn.is-active .ws-list-radio{border-color:#d5fff5}
+
+/* Right Form Card */
+.ws-form-card{
+ background:#fff;
+ border:1px solid #e0ecef;
+ border-radius:18px;
+ box-shadow:0 10px 28px rgba(10,42,60,.048);
+ padding:24px 26px;
+}
+.ws-warning-bar{
+ display:flex;
+ align-items:center;
+ gap:9px;
+ margin-top:16px;
+ padding:10px 14px;
+ border-radius:11px;
+ border:1px solid #f4e2b0;
+ background:#fff9e6;
+ color:#92610c;
+ font-size:12px;
+ font-weight:750;
+ line-height:1.45;
+}
+.ws-initiative-block{
+ border:0;
+ margin:0;
+ padding:0;
+}
+.ws-initiative-bar{
+ display:flex;
+ align-items:center;
+ justify-content:space-between;
+ gap:10px;
+ padding:7px 10px;
+ border-radius:12px;
+ background:#eff9f6;
+ margin-bottom:16px;
+}
+.ws-initiative-badge{
+ display:inline-flex;
+ align-items:center;
+ gap:7px;
+ padding:4px 11px;
+ border-radius:8px;
+ background:#d6f2e9;
+ color:#097364;
+ font-size:12.5px;
+ font-weight:850;
+}
+.ws-field-row{
+ display:flex;
+ align-items:flex-start;
+ gap:13px;
+}
+.ws-field-icon{
+ width:36px;
+ height:36px;
+ margin-top:22px;
+ border-radius:10px;
+ flex:none;
+ display:grid;
+ place-items:center;
+ background:#e6f6f1;
+ color:#0a7c6d;
+}
+.ws-field-body{flex:1;min-width:0}
+.ws-field-label{
+ display:block;
+ margin-bottom:6px;
+ font-size:12.5px;
+ font-weight:750;
+ color:#132f44;
+}
+.ws-shell .field-input.ws-input{
+ width:100%;
+ height:41px;
+ padding:9px 12px;
+ border:1px solid #d1dfe4;
+ border-radius:10px;
+ background:#fff;
+ color:#0f273c;
+ font-size:13px;
+ line-height:1.45;
+ transition:border-color .16s ease,box-shadow .16s ease;
+}
+.ws-shell .field-input.ws-textarea{
+ height:auto;
+ min-height:84px;
+ padding:10px 12px 24px;
+ resize:vertical;
+}
+.ws-shell .field-input.ws-input:hover:not(:disabled){border-color:#93c5bd}
+.ws-shell .field-input.ws-input:focus{
+ outline:none;
+ border-color:#0a7b6c;
+ box-shadow:0 0 0 3px rgba(10,123,108,.13);
+}
+.ws-shell .field-input.ws-input:disabled{background:#f5f9fa;color:#627b8b}
+.ws-char-count{
+ position:absolute;
+ right:11px;
+ bottom:8px;
+ font-size:10.5px;
+ font-weight:650;
+ color:#7c93a1;
+ pointer-events:none;
+}
+.ws-add-btn{
+ width:100%;
+ height:42px;
+ border-radius:11px;
+ border:1.5px dashed #8bc7bb;
+ background:#f2fbf8;
+ color:#0a7869;
+ font-size:12.5px;
+ font-weight:800;
+ transition:background .16s ease,border-color .16s ease;
+}
+.ws-add-btn:hover:not(:disabled){background:#e5f7f1;border-color:#0b7c6d}
+.ws-save-btn{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ gap:8px;
+ height:44px;
+ width:100%;
+ border-radius:11px;
+ border:1px solid #b3d6ce;
+ background:#fff;
+ color:#0b7266;
+ font-size:13.5px;
+ font-weight:800;
+ transition:background .16s ease,border-color .16s ease;
+}
+.ws-save-btn:hover:not(:disabled){background:#effaf6;border-color:#0b7c6d}
+.ws-submit-btn{
+ display:inline-flex;
+ align-items:center;
+ justify-content:center;
+ gap:8px;
+ height:44px;
+ width:100%;
+ border:1px solid #08695c;
+ border-radius:11px;
+ background:linear-gradient(100deg,#087264 0%,#0e8c7a 100%);
+ color:#fff;
+ font-size:13.5px;
+ font-weight:800;
+ box-shadow:0 8px 18px rgba(9,115,100,.18);
+ transition:filter .16s ease,transform .16s ease;
+}
+.ws-submit-btn:hover:not(:disabled){filter:brightness(1.06)}
+.ws-submit-btn:active:not(:disabled){transform:translateY(1px)}
+
+/* Dynamic Theme Overrides for Worksheets */
+[data-tl-theme]:not([data-tl-theme="teal"]) .ws-hero{
+ background:
+  radial-gradient(circle at 86% 42%,var(--tl-glow),transparent 46%),
+  linear-gradient(112deg,var(--tl-dark) 0%,var(--tl-mid) 56%,var(--tl-end) 100%);
+}
+[data-tl-theme]:not([data-tl-theme="teal"]) .ws-hero h1 span{color:var(--tl-accent)}
+[data-tl-theme]:not([data-tl-theme="teal"]) .ws-list-btn.is-active,
+[data-tl-theme]:not([data-tl-theme="teal"]) .ws-submit-btn{
+ background:var(--tl-primary);border-color:var(--tl-primary);color:#fff;
+}
+[data-tl-theme]:not([data-tl-theme="teal"]) .ws-field-icon,
+[data-tl-theme]:not([data-tl-theme="teal"]) .ws-initiative-badge{
+ background:var(--tl-soft);color:var(--tl-text-primary);
+}
+
+@media(max-width:1023px){
+ .ws-sidebar{
+  position:fixed;
+  left:0;
+  top:0;
+  bottom:0;
+  width:252px;
+  transform:translateX(-100%);
+  transition:transform .22s ease;
+  z-index:50;
+ }
+ .ws-sidebar.is-open{transform:translateX(0)}
+ .ws-topbar{padding:8px 16px}
+ .ws-content{padding:14px 16px 40px}
+}
+@media(max-width:860px){
+ .ws-layout{grid-template-columns:1fr}
+ .ws-hero{padding:22px 20px}
+ .ws-hero-art{display:none}
+ .ws-form-card{padding:20px 16px}
+}
+@media(max-width:520px){
+ .ws-field-icon{display:none}
+}
+@media(prefers-reduced-motion:reduce){
+ .ws-sidebar,.ws-back-circle,.ws-list-btn,.ws-save-btn,.ws-submit-btn,.ws-add-btn{transition:none}
+ .ws-submit-btn:active:not(:disabled){transform:none}
+}
