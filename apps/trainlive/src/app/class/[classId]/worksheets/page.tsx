@@ -3,6 +3,7 @@
 import {useParams} from 'next/navigation';
 import {useEffect,useRef,useState} from 'react';
 import {LMS_ENABLED} from '@/lib/lms-flags';
+import {BrandLogoMark} from '@/components/BrandLogo';
 import {normalizeThemePreset,type ClassThemeBranding} from '@/lib/themes';
 
 type Field={id:string;label:string;type:string;required?:boolean;options?:string[];hint?:string;validate?:string};
@@ -404,9 +405,7 @@ export default function Worksheets(){
    <aside className={'ws-sidebar'+(sidebarOpen?' is-open':'')} aria-label="Menu Ruang Peserta">
     <div className="flex items-start justify-between gap-2">
      <a href={'/class/'+id} className="lrn-brand">
-      <span className="lrn-brand-mark" aria-hidden="true">
-       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="m8 5 11 7-11 7V5Z" strokeLinejoin="round"/></svg>
-      </span>
+      <BrandLogoMark size="md" />
       <span>
        <span className="lrn-brand-title">Train<span className="lrn-brand-accent">Live</span></span>
        <span className="lrn-brand-sub">LMS</span>

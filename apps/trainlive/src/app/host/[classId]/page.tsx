@@ -3,6 +3,7 @@
 import {useParams} from 'next/navigation';
 import {useEffect,useState,type FormEvent} from 'react';
 import {LMS_ENABLED} from '@/lib/lms-flags';
+import {BrandLogoMark} from '@/components/BrandLogo';
 import {DEFAULT_TRAINING_SUBTITLE,THEME_PRESETS,TRAINING_THEME_TEMPLATES,normalizeThemePreset,type ClassThemeBranding,type ThemePresetId} from '@/lib/themes';
 
 type Item={id:string;item_key:string;state:string;type:string;module_no:number;slide_ref:number|null;payload:{title?:string;prompt?:string}};
@@ -273,9 +274,7 @@ export default function HostPage(){
     <div className="mx-auto flex max-w-[1140px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-7">
      <div className="flex items-center gap-3">
       <a href="/" aria-label="TrainLive — Beranda" className="inline-flex items-center gap-2.5 text-white no-underline">
-       <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#42dec3] text-[#072638]">
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.3" aria-hidden="true"><path d="m8 5 11 7-11 7V5Z" strokeLinejoin="round"/><path d="M4 6v12" strokeLinecap="round"/></svg>
-       </span>
+       <BrandLogoMark size="sm" />
        <span className="text-lg font-extrabold tracking-[-.04em]">Train<span className="text-[#5eead4]">Live</span></span>
       </a>
       <span className="hidden border-l border-white/20 pl-3 text-xs font-medium text-[#b9d0de] sm:inline">Workspace Fasilitator</span>

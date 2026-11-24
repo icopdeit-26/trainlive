@@ -2,6 +2,7 @@
 
 import {notFound,useParams} from 'next/navigation';
 import {LMS_ENABLED} from '@/lib/lms-flags';
+import {BrandLogoMark} from '@/components/BrandLogo';
 import {useEffect,useMemo,useState,type FormEvent} from 'react';
 
 type Mode='checking'|'sso_login'|'sso_ready'|'manual'|'blocked'|'unavailable';
@@ -279,9 +280,12 @@ export default function LmsCatalogPage(){
    {/* Left Dark Enterprise Sidebar */}
    <aside className={'lms-sidebar'+(sidebarOpen?' is-open':'')} aria-label="Menu utama LMS">
     <div className="flex items-start justify-between gap-2">
-     <a className="lms-sidebar-brand" href="/">
-      <span className="lms-sidebar-brand-title">Train<span className="lms-sidebar-brand-accent">Live</span></span>
-      <span className="lms-sidebar-brand-sub">LMS Enterprise</span>
+     <a className="lms-sidebar-brand !flex-row items-center gap-2.5" href="/">
+      <BrandLogoMark size="md" />
+      <span className="flex flex-col">
+       <span className="lms-sidebar-brand-title">Train<span className="lms-sidebar-brand-accent">Live</span></span>
+       <span className="lms-sidebar-brand-sub">LMS Enterprise</span>
+      </span>
      </a>
      <button type="button" onClick={()=>setSidebarOpen(false)} className="rounded-lg p-1.5 text-slate-300 hover:bg-white/10 hover:text-white lg:hidden" aria-label="Tutup menu navigasi">
       <svg className="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M18 6 6 18M6 6l12 12"/></svg>

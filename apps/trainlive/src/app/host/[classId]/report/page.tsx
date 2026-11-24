@@ -2,6 +2,7 @@
 import {useParams} from 'next/navigation';
 import {useEffect,useState} from 'react';
 import {normalizeThemePreset,type ClassThemeBranding} from '@/lib/themes';
+import {BrandLogoMark} from '@/components/BrandLogo';
 
 type Summary={
  participants:number;pre_submitted:number;post_submitted:number;post_pass_75:number;
@@ -134,12 +135,7 @@ export default function ClassReport(){
    <header className="rpt-topbar">
     <div className="rpt-topbar-inner">
      <a href="/" className="rpt-brand" aria-label="TrainLive — Beranda">
-      <span className="rpt-brand-mark">
-       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="h-[18px] w-[18px]" aria-hidden="true">
-        <path d="m8 5 11 7-11 7V5Z" strokeLinejoin="round"/>
-        <path d="M4 6v12" strokeLinecap="round"/>
-       </svg>
-      </span>
+      <BrandLogoMark size="sm" />
       <span className="rpt-brand-word">Train<span className="rpt-brand-accent">Live</span></span>
       <span className="rpt-brand-sub hidden sm:inline">Workspace Fasilitator</span>
      </a>

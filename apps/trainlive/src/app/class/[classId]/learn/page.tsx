@@ -2,6 +2,7 @@
 
 import {notFound,useParams} from 'next/navigation';
 import {LMS_ENABLED} from '@/lib/lms-flags';
+import {BrandLogoMark} from '@/components/BrandLogo';
 import {useEffect,useMemo,useState} from 'react';
 
 type Lesson={id:string;title:string;contentType:'text'|'link'|'video'|'pdf';body:string;externalUrl:string|null;position:number;completed:boolean};
@@ -160,9 +161,7 @@ export default function LearningPage(){
    <aside className={'lrn-sidebar'+(sidebarOpen?' is-open':'')} aria-label="Navigasi Learning Portal">
     <div className="flex items-start justify-between gap-2">
      <a href={'/class/'+classId} className="lrn-brand">
-      <span className="lrn-brand-mark" aria-hidden="true">
-       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2.3"><path d="m8 5 11 7-11 7V5Z" strokeLinejoin="round"/></svg>
-      </span>
+      <BrandLogoMark size="md" />
       <span>
        <span className="lrn-brand-title">Train<span className="lrn-brand-accent">Live</span></span>
        <span className="lrn-brand-sub">LMS Enterprise</span>

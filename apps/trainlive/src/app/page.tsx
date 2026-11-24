@@ -2,6 +2,7 @@
 
 import { useEffect, useState, type FormEvent } from 'react';
 import { normalizeThemePreset, type ThemePresetId } from '@/lib/themes';
+import { BrandLogoFull, BrandLogoMark } from '@/components/BrandLogo';
 
 const features = [
  { number: '01', title: 'Polling langsung', description: 'Bagikan pendapat Anda dan lihat hasil sesi secara interaktif.', icon: 'poll' as const, tone: 'tone-mint' },
@@ -225,12 +226,7 @@ export default function JoinPage() {
     <header className="relative z-20 mx-auto flex w-full max-w-[1160px] flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
      <div className="flex items-center gap-3.5">
       <a href="/" className="inline-flex items-center gap-2.5 text-white no-underline" aria-label="TrainLive — beranda">
-       <span className="trainlive-landing-cta flex h-9 w-9 items-center justify-center rounded-xl bg-[#42dec3] text-[#072638] shadow-md">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" className="h-5 w-5" aria-hidden="true">
-         <path d="m8 5 11 7-11 7V5Z" strokeLinejoin="round"/>
-         <path d="M4 6v12" strokeLinecap="round"/>
-        </svg>
-       </span>
+       <BrandLogoMark size="md" />
        <span className="text-xl font-extrabold tracking-[-.04em]">Train<span className="trainlive-landing-accent text-[#5eead4]">Live</span></span>
       </a>
       <span className="hidden border-l border-white/20 pl-3.5 text-xs font-semibold text-[#c5dbe7] sm:inline">
@@ -421,8 +417,11 @@ export default function JoinPage() {
     </div>
    </section>
 
-   <footer className="border-t border-[#e1ecef] bg-white px-5 py-5 text-center text-xs text-[#647b8c]">
-    TrainLive{branding?.trainingTitle ? ' · ' + branding.trainingTitle : ''}{branding?.clientName ? ' · ' + branding.clientName : ''} · Platform pembelajaran interaktif
+   <footer className="border-t border-[#e1ecef] bg-white px-5 py-6 text-center text-xs text-[#647b8c]">
+    <div className="mx-auto flex max-w-[1160px] flex-col items-center justify-center gap-2.5 sm:flex-row sm:gap-4">
+     <BrandLogoFull className="h-8 w-auto" />
+     <span>TrainLive{branding?.trainingTitle ? ' · ' + branding.trainingTitle : ''}{branding?.clientName ? ' · ' + branding.clientName : ''} · Platform pembelajaran interaktif</span>
+    </div>
    </footer>
   </main>
  );

@@ -3,6 +3,7 @@
 import {useParams} from 'next/navigation';
 import {useEffect,useRef,useState} from 'react';
 import {LMS_ENABLED} from '@/lib/lms-flags';
+import {BrandLogoMark} from '@/components/BrandLogo';
 import {DEFAULT_TRAINING_SUBTITLE,normalizeThemePreset,type ClassThemeBranding} from '@/lib/themes';
 
 type Payload={title?:string;prompt?:string;scenario?:string;tag?:string;options?:string[];multi_max?:number;
@@ -473,9 +474,7 @@ export default function ClassPage(){
     <div className="mx-auto flex max-w-[960px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6">
      <div className="flex min-w-0 items-center gap-3">
       <a href="/" className="inline-flex items-center gap-2.5 text-white no-underline" aria-label="TrainLive — beranda">
-       <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#42dec3] text-[#072638]">
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="m8 5 11 7-11 7V5Z" strokeLinejoin="round"/><path d="M4 6v12" strokeLinecap="round"/></svg>
-       </span>
+       <BrandLogoMark size="sm" />
        <span className="text-lg font-extrabold tracking-[-.04em]">Train<span className="text-[#5eead4]">Live</span></span>
       </a>
       <span className="hidden truncate border-l border-white/20 pl-3 text-xs font-medium text-[#b9d0de] sm:inline" title={trainingTitle}>{trainingTitle}</span>

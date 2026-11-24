@@ -3989,3 +3989,13 @@ button.lms-kpi-card:hover{
  .pc-podium-3{grid-template-columns:1fr;gap:20px}
  .pc-podium-card.is-first{order:-1}
 }
+
+
+/* RTI Institute brand logo badge — crisp high-contrast white container on dark navbars */
+.tl-logo-badge{
+ display:inline-grid;
+ place-items:center;
+ flex:none;
+ background:#ffffff;
+ box-shadow:0 2px 10px rgba(4,20,34,.22),inset 0 0 0 1px rgba(255,255,255,.85);
+}

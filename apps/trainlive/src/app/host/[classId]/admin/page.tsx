@@ -2,6 +2,7 @@
 import {useParams} from 'next/navigation';
 import {useEffect,useState,type FormEvent} from 'react';
 import {LMS_ENABLED} from '@/lib/lms-flags';
+import {BrandLogoMark} from '@/components/BrandLogo';
 import {DEFAULT_TRAINING_SUBTITLE,THEME_PRESETS,TRAINING_THEME_TEMPLATES,normalizeThemePreset,type ThemePresetId} from '@/lib/themes';
 
 type NewClass={classId:string;joinCode:string;name:string;batch:string;date:string;capacity:number;clientName:string;trainingTitle:string;trainingSubtitle?:string;themePreset?:ThemePresetId};
@@ -174,7 +175,8 @@ export default function AdminClassPage(){
    {/* Dark Top Navigation Bar */}
    <header className="adm-topbar">
     <div className="adm-topbar-inner">
-     <a href="/" className="adm-brand">
+     <a href="/" className="adm-brand gap-2.5">
+      <BrandLogoMark size="sm" />
       <span className="adm-brand-word">Train<span className="adm-brand-accent">Live</span></span>
       <span className="adm-brand-role">Administrator</span>
      </a>
