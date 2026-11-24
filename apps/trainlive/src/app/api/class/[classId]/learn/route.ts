@@ -18,11 +18,22 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
  const auth=await guardClass(classId,'participant');
  if(auth.response)return auth.response;
  if(auth.session?.kind!=='participant')return NextResponse.json({error:'forbidden'},{status:403});
+ const participantId=auth.session.participantId;
  try{
-  const data=await transaction({classId,participantId:auth.session.participantId},async db=>
-   (await db.query<{catalog:Record<string,unknown>}>(
+  const data=await transaction({classId,participantId},async db=>{
+   const catalog=(await db.query<{catalog:Record<string,unknown>}>(
     'SELECT trainlive.lms_learner_catalog($1) AS catalog',[classId]
-   )).rows[0]?.catalog);
+   )).rows[0]?.catalog||{courses:[]};
+   const branding=(await db.query<{clientName:string;trainingTitle:string;themePreset:string}>(
+    'SELECT client_name AS "clientName",training_title AS "trainingTitle",theme_preset AS "themePreset" FROM trainlive.class_session WHERE id=$1',
+    [classId]
+   )).rows[0];
+   const participant=(await db.query<{displayName:string;unit:string}>(
+    'SELECT display_name AS "displayName",unit FROM trainlive.participant WHERE id=$1 AND class_id=$2',
+    [participantId,classId]
+   )).rows[0];
+   return {...catalog,branding,participant};
+  });
   return NextResponse.json(data,{headers:{'Cache-Control':'private, no-store'}});
  }catch(e){return privateError(e);}
 }
