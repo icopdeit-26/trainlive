@@ -21,7 +21,7 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
  if(auth.response) return auth.response;
  const session=auth.session!;
  try {
-  const {rows,branding}=await transaction({classId:session.classId,
+  const {rows,branding,participant}=await transaction({classId:session.classId,
    participantId:session.kind==='participant'?session.participantId:undefined,
    staffId:session.kind==='staff'?session.staffId:undefined},async db=>{
     const rows=(await db.query<Row>(
@@ -30,9 +30,12 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
     const branding=(await db.query<{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}>(
      'SELECT client_name AS "clientName",training_title AS "trainingTitle",training_subtitle AS "trainingSubtitle",theme_preset AS "themePreset" FROM trainlive.class_session WHERE id=$1',
      [classId])).rows[0];
-    return {rows,branding};
+    const participant=session.kind==='participant'?(await db.query<{displayName:string;unit:string}>(
+     'SELECT display_name AS "displayName",unit FROM trainlive.participant WHERE id=$1 AND class_id=$2',
+     [session.participantId,classId])).rows[0]:undefined;
+    return {rows,branding,participant};
    });
-  return NextResponse.json({classId,branding,items:rows.filter(r=>!r.hidden||session.kind==='staff').map(r=>({...r,payload:safePayload(r,session.kind==='staff')}))},
+  return NextResponse.json({classId,branding,participant,items:rows.filter(r=>!r.hidden||session.kind==='staff').map(r=>({...r,payload:safePayload(r,session.kind==='staff')}))},
    {headers:{'Cache-Control':'no-store'}});
  }catch(err){return privateError(err)}
 }
