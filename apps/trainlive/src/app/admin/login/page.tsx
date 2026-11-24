@@ -1,4 +1,6 @@
 import {staffOIDCConfig} from '@/lib/staff-oidc';
+import {BrandLogoMark} from '@/components/BrandLogo';
+import AdminLoginForm from './AdminLoginForm';
 export const dynamic='force-dynamic';
 
 function AdminLoginIllustration(){
@@ -66,12 +68,7 @@ export default function AdminLoginPage(){
     <div className="mx-auto flex max-w-[1060px] flex-wrap items-center justify-between gap-3 px-5 py-3.5">
      <div className="flex items-center gap-3">
       <a href="/" className="inline-flex items-center gap-2.5 text-white no-underline">
-       <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#42dec3] text-[#072638] shadow-sm">
-        <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true">
-         <path d="m8 5 11 7-11 7V5Z" strokeLinejoin="round"/>
-         <path d="M4 6v12" strokeLinecap="round"/>
-        </svg>
-       </span>
+       <BrandLogoMark size="sm" />
        <span className="text-lg font-extrabold tracking-[-.04em]">Train<span className="text-[#5eead4]">Live</span></span>
       </a>
       <span className="hidden border-l border-white/20 pl-3 text-xs font-medium text-[#b9d0de] sm:inline">LMS · Staff Workspace</span>
@@ -143,25 +140,15 @@ export default function AdminLoginPage(){
        <h1 id="admin-title" aria-label="Login Administrator" className="mt-5 text-[32px] font-black leading-[1.12] tracking-[-.04em] text-[#0b2338] sm:text-[36px]">
         Selamat datang kembali.
        </h1>
-       <p className="mt-3 text-sm leading-relaxed text-[#5c7485]">
-        Masuk ke area administrator menggunakan akun staf dengan peran Super Admin yang telah disetujui.
+       <p className="mt-2.5 text-sm leading-relaxed text-[#5c7485]">
+        Masuk ke area administrator menggunakan akun Super Admin dan verifikasi <strong className="font-bold text-[#0b2338]">2FA Authenticator</strong>.
        </p>
 
-       {configured?(
-        <a href="/api/auth/staff/start?role=admin" className="mt-7 flex h-12 w-full items-center justify-center gap-2.5 rounded-xl bg-gradient-to-r from-[#087365] to-[#0e8c7a] px-5 text-sm font-extrabold text-white no-underline shadow-[0_10px_22px_rgba(9,115,101,0.22)] transition hover:brightness-105">
-         <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><polyline points="9 12 11 14 15 10"/></svg>
-         <span>Masuk dengan SSO + MFA</span>
-         <span aria-hidden="true">→</span>
-        </a>
-       ):(
-        <div role="status" className="mt-7 rounded-xl border border-amber-300 bg-amber-50 p-4 text-xs font-semibold leading-relaxed text-amber-900 sm:text-sm">
-         Login Administrator belum tersedia karena konfigurasi penyedia SSO/MFA produksi belum lengkap.
-        </div>
-       )}
+       <AdminLoginForm oidcConfigured={configured}/>
 
-       <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#e1ecef] bg-[#f5f9fb] p-4 text-xs leading-relaxed text-[#526c7c]">
+       <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#e1ecef] bg-[#f5f9fb] p-3.5 text-xs leading-relaxed text-[#526c7c]">
         <svg className="mt-0.5 h-4 w-4 shrink-0 text-[#0c7c6d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-        <p><strong className="text-[#0c273c]">Akses terlindungi.</strong> Hanya akun yang telah diberi kewenangan Super Admin oleh operator berwenang yang dapat masuk. Halaman ini tidak membuat atau mengaktifkan akun baru.</p>
+        <p><strong className="text-[#0c273c]">Akses terlindungi 2FA.</strong> Hanya akun Super Admin yang telah diberi kewenangan oleh operator yang dapat masuk. Halaman ini tidak membuat atau mengaktifkan akun baru.</p>
        </div>
 
        <div className="mt-7 border-t border-[#edf3f5] pt-5">
