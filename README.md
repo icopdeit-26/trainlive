@@ -11,7 +11,7 @@ A Hostinger VPS deployment bundle is available in
 [deploy/hostinger/README.md](deploy/hostinger/README.md): Next.js 15 on Node.js 22,
 PostgreSQL 16 (private network), Caddy automatic HTTPS, a restricted runtime DB
 role, class SSO/MFA provisioning and guarded initialization/backups. Target domain:
-`https://trainlive.seraya.id` (**not configured**). This is an alternative
+`https://trainlive.rtiinstitute.id` (**not configured**). This is an alternative
 deployment option; it does not grant Hostinger access or change the existing
 Vercel production environment. Do not open registration until production
 readiness checks and UAT pass.
@@ -19,7 +19,7 @@ readiness checks and UAT pass.
 ## Login Administrator TrainLive
 
 Pintu masuk khusus Admin: **`/admin/login`** (Vercel: `https://ct-kohl.vercel.app/admin/login`;
-Hostinger setelah aktif: `https://trainlive.seraya.id/admin/login`). Halaman peserta memiliki
+Hostinger setelah aktif: `https://trainlive.rtiinstitute.id/admin/login`). Halaman peserta memiliki
 link `Login Admin`. Admin menggunakan **SSO + MFA**, bukan kode kelas atau
 password hardcoded. Callback OIDC yang sama (`/api/auth/staff/callback`) memilih
 kelas pertama yang diotorisasi secara server-side dan membuka

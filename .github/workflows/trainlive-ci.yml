@@ -189,7 +189,7 @@ jobs:
           set -euo pipefail
           # Mimic non-Vercel production without using a real identity provider or bank data.
           env -u CI -u VERCEL_ENV NODE_ENV=production \
-            TRAINLIVE_APP_ORIGIN=https://trainlive.seraya.id \
+            TRAINLIVE_APP_ORIGIN=https://trainlive.rtiinstitute.id \
             npm run start --prefix apps/trainlive -- -p 3341 > /tmp/trainlive-prod-guard.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT

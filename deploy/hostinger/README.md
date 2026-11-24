@@ -1,4 +1,4 @@
-# TrainLive on Hostinger VPS — trainlive.seraya.id
+# TrainLive on Hostinger VPS — trainlive.rtiinstitute.id
 
 Status: **deployment package ready for an authorized Hostinger VPS operator**, NOT an active installation. No Hostinger
 server, hPanel account, DNS zone, or production secrets have been accessed by this change.
@@ -19,7 +19,7 @@ or a class-scoped WebSocket service once implemented and tested.
 
 ## Prerequisites
 
-1. Own/control `seraya.id` DNS; add an A record: host `trainlive` -> **VPS public IPv4**.
+1. Own/control `rtiinstitute.id` DNS; add an A record: host `trainlive` -> **VPS public IPv4**.
    Do not change the main website's root A record.
 2. A Hostinger VPS with Docker Engine and `docker compose` installed.
    If Hostinger already runs another website on TCP 80/443 on the **same VPS**,
@@ -31,7 +31,7 @@ or a class-scoped WebSocket service once implemented and tested.
 4. A production-approved PostgreSQL hosting location, DPA/privacy assessment and
    retention policy for participant names, answers, attendance and scores.
 5. A company OIDC identity provider configured for verified email and enforced MFA.
-   Register **HTTPS callback** `https://trainlive.seraya.id/api/auth/staff/callback`.
+   Register **HTTPS callback** `https://trainlive.rtiinstitute.id/api/auth/staff/callback`.
    Record issuer URL, client ID, optional client secret, and approved staff email domains.
    The provider's verified ID token must include `amr` factors that prove MFA,
    or an approved `acr` listed in `TRAINLIVE_OIDC_MFA_ACR`.
@@ -53,10 +53,27 @@ and Next.js 3000 must never be public. Logs rotate (10 MiB × 3 per
 long-running container). At least 4 GiB RAM is advisable before running a
 600-participant capacity exercise; real sizing depends on observed demand.
 
-If the VPS already hosts `seraya.id` or another app on ports 80/443,
+If the VPS already hosts `rtiinstitute.id` or another app on ports 80/443,
 integrate the routing into the **existing** reverse proxy instead of
 starting a second Caddy on the same ports. Keep the main website and its
 DNS A record unchanged; add a dedicated `trainlive` record.
+
+### Subdomain setup for `trainlive.rtiinstitute.id`
+
+1. **Hostinger hPanel -> Domains -> `rtiinstitute.id` -> DNS / Nameservers -> DNS Records:**
+   - Add an `A` record: **Name:** `trainlive`, **Points to:** `<VPS public IPv4>`, **TTL:** `300` (or default).
+   - **Do NOT modify** existing `@` or `www` records belonging to the main `rtiinstitute.id` website, and remove any conflicting `CNAME`/`AAAA` record named `trainlive`.
+   - TrainLive sets host-only cookies (no `Domain=.rtiinstitute.id` wildcard; OIDC flow uses `__Host-`) and does not emit `includeSubDomains` on HSTS, so sessions remain strictly isolated from `rtiinstitute.id`.
+2. **If `trainlive.rtiinstitute.id` runs on a dedicated KVM VPS:** use the standard `compose.yaml` (Caddy automatically obtains Let's Encrypt TLS on ports 80/443).
+3. **If `rtiinstitute.id` already owns ports 80/443 on the SAME VPS (existing Nginx/Caddy):**
+   Start `db` and `app` using `compose.shared-proxy.yaml` (binds Next.js strictly to `127.0.0.1:3000` and disables the bundled Caddy):
+   ```bash
+   docker compose --env-file deploy/hostinger/hostinger.env \
+     -f deploy/hostinger/compose.yaml \
+     -f deploy/hostinger/compose.shared-proxy.yaml \
+     up -d --build db app
+   ```
+   Then configure your existing HTTPS virtual host for `trainlive.rtiinstitute.id` to proxy to `http://127.0.0.1:3000` with verified headers (`Host`, `X-Forwarded-Host`, `X-Forwarded-Proto https`, `X-Forwarded-For $remote_addr`, `X-Real-IP $remote_addr`) and `client_max_body_size 2m;`.
 
 ## 1. Clone and provision secrets
 
@@ -111,7 +128,7 @@ never published on host ports. A container build succeeding is **not** go-live.
 # Check status without printing the resolved Compose config (which contains secrets).
 docker compose --env-file deploy/hostinger/hostinger.env \
   -f deploy/hostinger/compose.yaml ps
-curl -i https://trainlive.seraya.id/api/health
+curl -i https://trainlive.rtiinstitute.id/api/health
 bash deploy/hostinger/smoke.sh
 ```
 
@@ -139,7 +156,7 @@ docker compose --env-file deploy/hostinger/hostinger.env \
 ```
 
 The email domain must match `TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS`. The staff
-member opens `https://trainlive.seraya.id/host/CLASS_UUID` and signs in with
+member opens `https://trainlive.rtiinstitute.id/host/CLASS_UUID` and signs in with
 the trusted identity provider and MFA; the class must first be activated through
 authorized lifecycle controls. **Do not use**
 `tools/trainlive/provision-facilitator.mjs` for production: that staging-only
@@ -151,13 +168,13 @@ privileged audited operation, NOT part of automatic bootstrap.
 
 ## Login Administrator (satu URL tanpa mengetahui ID kelas)
 
-Buka `https://trainlive.seraya.id/admin/login` setelah domain dan aplikasi
+Buka `https://trainlive.rtiinstitute.id/admin/login` setelah domain dan aplikasi
 siap. Gunakan akun staf yang sudah dipromosikan menjadi Super Admin dengan
 SSO/MFA; peserta menggunakan halaman utama. Migration 013 menambahkan resolver
 admin terbatas, bukan user atau password default. Operator perlu menjalankan
 `tools/trainlive/assign-staff.mjs` dan `tools/trainlive/promote-admin.mjs`
 terhadap kelas sumber, menggunakan database owner di lingkungan aman. Callback
-OIDC yang perlu didaftarkan tetap `https://trainlive.seraya.id/api/auth/staff/callback`.
+OIDC yang perlu didaftarkan tetap `https://trainlive.rtiinstitute.id/api/auth/staff/callback`.
 
 ## 4. Mandatory release tests
 
@@ -239,7 +256,7 @@ For additional requirements, see `docs/PRODUCTION-READINESS.md`,
 - [ ] VPS operator can run `docker compose version` and Docker daemon.
 - [ ] Private `hostinger.env` mode 600, independent strong secrets, verified
   OIDC HTTPS issuer/client/domains (no placeholder credentials).
-- [ ] DNS `trainlive.seraya.id` matches the VPS public IPv4. No conflicting
+- [ ] DNS `trainlive.rtiinstitute.id` matches the VPS public IPv4. No conflicting
   public reverse proxy on TCP 80/443.
 - [ ] `preflight.sh --check-dns` and first-time `bootstrap.sh` succeed on an
   **empty** production volume; no database migration is replayed blindly.

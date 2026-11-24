@@ -1,0 +1,17 @@
+# Optional Compose override ONLY when rtiinstitute.id already runs an existing
+# reverse proxy (Nginx/Caddy/OpenLiteSpeed) on ports 80/443 of the SAME VPS.
+#
+# Usage:
+#   docker compose --env-file deploy/hostinger/hostinger.env \
+#     -f deploy/hostinger/compose.yaml \
+#     -f deploy/hostinger/compose.shared-proxy.yaml \
+#     up -d --build db app
+#
+# Exposes Next.js ONLY on loopback 127.0.0.1:3000 (never 0.0.0.0) and moves
+# the bundled Caddy service to an unused profile so it will not conflict on 80/443.
+services:
+  app:
+    ports:
+      - "127.0.0.1:3000:3000"
+  proxy:
+    profiles: ["bundled-proxy-disabled"]

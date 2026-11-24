@@ -36,7 +36,7 @@ pool_max="$(read_var TRAINLIVE_DB_POOL_MAX)"
 [[ "$jwt" =~ ^[0-9a-f]{64}$ && "$jwt" != "$owner" && "$jwt" != "$runtime" ]] ||
  die "Set a third independent 64-hex JWT signing secret"
 [[ "$domain" =~ ^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$ && "$domain" != *example* && "$domain" != *localhost* ]] ||
- die "Set a real hostname such as trainlive.seraya.id"
+ die "Set a real hostname such as trainlive.rtiinstitute.id"
 [[ "$issuer" == https://* && "$issuer" != *example.* && "$issuer" != *localhost* &&
    "$client" != "" && "$client" != *REPLACE* &&
    "$domains" != "" && "$domains" != *example.* && "$domains" != *REPLACE* ]] ||

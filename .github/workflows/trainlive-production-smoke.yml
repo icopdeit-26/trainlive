@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           case "$TARGET" in
             vercel) origin='https://ct-kohl.vercel.app' ;;
-            hostinger) origin='https://trainlive.seraya.id' ;;
+            hostinger) origin='https://trainlive.rtiinstitute.id' ;;
             *) echo 'Invalid target' >&2; exit 2 ;;
           esac
 
