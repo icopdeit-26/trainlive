@@ -11,15 +11,7 @@ function localAdmin2FAEnabled(): boolean {
 }
 
 function readyConfiguration():boolean {
-  // A real public deployment (Vercel production or a configured public origin)
-  // must have either OIDC+MFA or explicit standalone Super Admin TOTP 2FA.
-  // Ephemeral CI smoke tests run on localhost without a public origin and
-  // intentionally use staging-only signed staff fixtures.
-  const publicDeployment=process.env.VERCEL_ENV==='production' ||
-    Boolean(process.env.TRAINLIVE_APP_ORIGIN);
-  const hasStaffMFA=Boolean(staffOIDCConfig()) || localAdmin2FAEnabled();
-  // Managed hosting uses an external PostgreSQL service; fail closed when
-  // public origin or certificate-verified DB TLS is missing.
+  // Managed hosting requires verified external database TLS and a pinned public origin.
   if(process.env.TRAINLIVE_TRUST_PROXY==='hostinger') {
     try {
       const origin=new URL(process.env.TRAINLIVE_APP_ORIGIN||'');
@@ -27,6 +19,13 @@ function readyConfiguration():boolean {
         process.env.TRAINLIVE_DB_SSL!=='verify-full')return false;
     }catch{return false;}
   }
+  // A real public deployment (production or a configured public origin)
+  // must have either OIDC+MFA or explicit standalone Super Admin TOTP 2FA.
+  // Ephemeral CI smoke tests run on localhost without a public origin and
+  // intentionally use staging-only signed staff fixtures.
+  const publicDeployment=(process.env.NODE_ENV==='production' && process.env.CI!=='true') ||
+    Boolean(process.env.TRAINLIVE_APP_ORIGIN);
+  const hasStaffMFA=Boolean(staffOIDCConfig()) || localAdmin2FAEnabled();
   return Boolean(process.env.DATABASE_URL_APP && (process.env.TRAINLIVE_JWT_SECRET?.length ?? 0) >= 32 &&
     (!publicDeployment || hasStaffMFA));
 }

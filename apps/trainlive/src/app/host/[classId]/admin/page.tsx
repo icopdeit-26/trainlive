@@ -181,6 +181,8 @@ export default function AdminClassPage(){
       <span className="adm-brand-role">Administrator</span>
      </a>
      <div className="flex flex-wrap items-center gap-2.5">
+      {access&&allowed&&<a className="adm-nav-lms" href={'/host/'+id+'/enterprise'}>Enterprise Workspace</a>}
+      {access&&allowed&&<a className="adm-nav-lms" href={'/host/'+id+'/flow'}>Class Flow Builder</a>}
       {LMS_ENABLED&&(
        <a className="adm-nav-lms" href={'/host/'+id+'/lms'}>
         <span>LMS Course Builder</span>

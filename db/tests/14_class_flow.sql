@@ -1,0 +1,30 @@
+BEGIN;
+DO $$
+DECLARE c uuid; other uuid; a uuid; b uuid; payload jsonb; items jsonb; first_id uuid;
+BEGIN
+ SELECT id INTO c FROM trainlive.class_session WHERE batch_no='A' ORDER BY created_at DESC LIMIT 1;
+ SELECT id INTO other FROM trainlive.class_session WHERE batch_no='B' ORDER BY created_at DESC LIMIT 1;
+ IF c IS NULL OR other IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ UPDATE trainlive.class_session SET status='scheduled' WHERE id=c;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('flow-ci-admin@example.invalid','Flow Admin',true) RETURNING id INTO a;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('flow-ci-observer@example.invalid','Flow Observer') RETURNING id INTO b;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,a,'facilitator'),(c,b,'observer');
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',a::text,true);
+ payload:=trainlive.class_flow_config(c);
+ SELECT jsonb_agg(jsonb_build_object('id',x->>'id','timer',45,'hidden',false) ORDER BY ord DESC) INTO items FROM jsonb_array_elements(payload->'items') WITH ORDINALITY AS t(x,ord);
+ first_id:=(items->0->>'id')::uuid;
+ PERFORM trainlive.save_class_flow(c,items);
+ payload:=trainlive.class_flow_config(c);
+ IF (payload->'items'->0->>'id')::uuid IS DISTINCT FROM first_id OR (payload->'items'->0->>'timer')::int IS DISTINCT FROM 45 THEN RAISE EXCEPTION 'configuration not applied'; END IF;
+ BEGIN PERFORM trainlive.class_flow_config(other); RAISE EXCEPTION 'cross-class read allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.save_class_flow(c,'[]'::jsonb); RAISE EXCEPTION 'invalid count allowed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',b::text,true);
+ BEGIN PERFORM trainlive.save_class_flow(c,items); RAISE EXCEPTION 'observer write allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ UPDATE trainlive.class_session SET status='live' WHERE id=c;
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.staff_id',a::text,true);
+ BEGIN PERFORM trainlive.save_class_flow(c,items); RAISE EXCEPTION 'live configuration allowed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $$;
+ROLLBACK;

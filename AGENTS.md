@@ -24,10 +24,11 @@
 - Preserve attribution and project document fidelity; avoid unrequested content rewrites.
 - When implementation is blocked, disclose what was and was not completed.
 
-## Production deployment target — Hostinger
-- **Production URL:** https://trainlive.rtiinstitute.id/
-- **Git source:** GitHub `serayamg/trainlive`, branch `main`; app root `apps/trainlive`.
-- Hostinger managed Node.js 22 is supported subject to the checks in `deploy/hostinger/MANAGED-NODE.md`; the VPS Compose option remains supported.
-- The older CustomerTrust/Vercel deployment is independent and must not be overwritten or retired as part of this migration.
-- Preserve interactive training, class isolation, staff MFA and existing data. Keep the existing LMS feature default-off for TrainLive. Any new enterprise LMS must use its own repo, host-only sessions, origin, database and secrets.
-- Merge only after integration CI succeeds for the current head. Verify the deployed commit, HTTPS, `/api/health` ready:true, admin login, class UAT, backup/restore and privacy approval before public release. Do not treat a build or placeholder page as go-live.
+## Production deployment target — Hostinger only
+- Production URL: https://trainlive.rtiinstitute.id/
+- Git source: `serayamg/trainlive`, branch `main`.
+- Deploy on Hostinger KVM VPS using `deploy/hostinger/compose.yaml`, PostgreSQL 16, Caddy and local administrator TOTP 2FA. External OIDC is optional, not required.
+- First installation uses bootstrap.sh; existing databases use upgrade.sh after backup. Never wipe persistent volumes.
+- Verify GitHub CI, public HTTPS, `/api/health` ready:true, administrator MFA and class isolation before opening participant access. Do not claim live deployment without VPS evidence.
+
+Managed Node.js alternative: follow `deploy/hostinger/MANAGED-NODE.md` only after verified ingress and external PostgreSQL TLS. Keep legacy CustomerTrust and future LMS separate; preserve existing features and data.

@@ -1,38 +1,9 @@
-# TrainLive
+# TrainLive — Hostinger self-hosted
 
-Repository utama: https://github.com/serayamg/trainlive (branch main).
-Target production: https://trainlive.rtiinstitute.id/ (Hostinger; go-live requires verification).
-Managed Node.js: [deployment guide](deploy/hostinger/MANAGED-NODE.md). The historical Vercel notes below refer to the legacy CustomerTrust deployment, not evidence of Hostinger readiness.
-Vercel production: https://ct-kohl.vercel.app/ (project ct, team collman).
+Canonical repository: https://github.com/serayamg/trainlive (main).
+Production target: https://trainlive.rtiinstitute.id (Hostinger KVM VPS only; live status must be verified).
 
-> **Release status (2026-11-05, verified):** Production project `ct` now builds and serves the **actual Next.js TrainLive UI** from `apps/trainlive` at https://ct-kohl.vercel.app/. The production application is **NOT ready for participant use**: `/api/health` returns HTTP 503 (`setup_required`) because `DATABASE_URL_APP` is not configured, and the production database and staff SSO/MFA have not been provisioned. Deployment `dpl_554EifomQajpybv3ZkJMVde5JVEJ` built successfully from commit `c5b95a44f1a7ffb46a62fedb872831a8a891072a`; a second deployment is being validated for Node.js 22.x and Singapore (`sin1`) runtime. Staging remains protected. GitHub CI passes database tests on its ephemeral PostgreSQL service but does **not** prove production database readiness. Existing P0/P1/P2 tickets #2–#8 remain open.
-
-## Hostinger VPS deployment (new, not yet live)
-
-A Hostinger VPS deployment bundle is available in
-[deploy/hostinger/README.md](deploy/hostinger/README.md): Next.js 15 on Node.js 22,
-PostgreSQL 16 (private network), Caddy automatic HTTPS, a restricted runtime DB
-role, class SSO/MFA provisioning and guarded initialization/backups. Target domain:
-`https://trainlive.rtiinstitute.id` (**not configured**). This is an alternative
-deployment option; it does not grant Hostinger access or change the existing
-Vercel production environment. Do not open registration until production
-readiness checks and UAT pass.
-
-## Login Administrator TrainLive
-
-Pintu masuk khusus Admin: **`/admin/login`** (Vercel: `https://ct-kohl.vercel.app/admin/login`;
-Hostinger setelah aktif: `https://trainlive.rtiinstitute.id/admin/login`). Halaman peserta memiliki
-link `Login Admin`. Admin menggunakan **SSO + MFA**, bukan kode kelas atau
-password hardcoded. Callback OIDC yang sama (`/api/auth/staff/callback`) memilih
-kelas pertama yang diotorisasi secara server-side dan membuka
-`/host/CLASS_UUID/admin`. SQL `013_super_admin_sso_entry.sql` harus
-terpasang sebelum login Admin dapat berhasil.
-
-**Provisioning belum otomatis:** operator menyiapkan PostgreSQL, SSO/MFA, satu
-kelas yang diterbitkan, menjalankan `assign-staff.mjs` dan kemudian melakukan
-persetujuan `promote-admin.mjs` menggunakan koneksi DB owner secara privat.
-Tanpa seluruh prasyarat ini, link tetap dapat tampil tetapi login tidak aktif.
-Tidak ada kredensial atau hak admin yang diberikan hanya dengan mengunjungi link.
+Use [Hostinger deployment runbook](deploy/hostinger/README.md) for Docker Compose, private PostgreSQL 16, Caddy HTTPS, local administrator password + TOTP 2FA, migrations, backups and release checks. No external database or identity provider is required for standalone administrator authentication. External OIDC remains optional for staff workflows that require it.
 
 ## Source layout
 
@@ -106,18 +77,15 @@ It creates two simultaneous classes A/B using the same immutable version, checks
 - Raw answer keys are hidden before reveal. Participant free text warns against sharing bank secrets; a numeric-pattern confirmation is not a substitute for a data-loss-prevention control.
 - The current app uses **3-second polling as a temporary UI refresh**, not the required subsecond class-specific WebSocket broadcast. Participants send a 60-second heartbeat when their tab is visible.
 - Anonymous polls persist a keyed deduplication digest instead of a participant_id; an operational privacy review is still required.
-- The production deploy serves the Next.js app from `apps/trainlive`; its health endpoint remains HTTP 503 `setup_required` until production PostgreSQL is provisioned, schema migrations `001`–`006` are applied, a dedicated non-owner runtime DB role is configured, and `DATABASE_URL_APP` is supplied via encrypted Vercel environment variables. CSV/XLSX/PDF exports are implemented and pass CI; follow-up notifications are not automated.
+- Production readiness requires local PostgreSQL, all migrations, a restricted runtime role and protected secrets in hostinger.env. CSV/XLSX/PDF exports are implemented; follow-up notifications are not automated.
 - Data residency/hosting location must be approved against the bank's policies and Indonesian data protection obligations.
 
 See AGENTS.md for how ChatGPT-driven changes are committed to GitHub and verified.
 
-## Production readiness gates (2026-11-05)
 
-The deploy is **not yet production-ready** despite a valid Next.js application build and HTTP 200 on `/`: only the TrainLive JWT signing secret is configured in the production Vercel environment, and no `DATABASE_URL_APP` is present. `/api/health` returns HTTP 503 (`setup_required`). Production PostgreSQL provisioning, migration/seed, non-owner runtime DB role, staff SSO/MFA, realtime authorization, data processing approvals, backup/restore and browser UAT remain release gates. See [docs/PRODUCTION-READINESS.md](docs/PRODUCTION-READINESS.md). Do not grant real participant access merely because deployment state is READY.
+## Production release gates
 
-## Staging, security and load-test evidence
+Run CI, Hostinger preflight, guarded bootstrap (new DB only) or upgrade (existing DB), public health, administrator TOTP, participant UAT, class isolation and backup/restore. WebSocket and 600-user capacity remain unverified. Do not open participant registration before acceptance.
 
-- Protected staging: https://ct-trainlive-staging.vercel.app/ (Node 22, Singapore function region). **Health is 503 setup_required** until trusted backend configuration exists.
-- CI includes PostgreSQL migrations 001–006, RLS class-isolation, report/export verification, a 25-seat concurrent join test, JWT REST negative tests, and Next.js build.
-- Authorized report exports: CSV, XLSX, PDF; facilitator chat moderation: hide/unhide/read aloud with idempotent point rewards.
-- [Runbook](docs/RUNBOOK.md) · [600-user load test](docs/LOAD-TEST.md) · [Release criteria](docs/PRODUCTION-READINESS.md).
+## Managed Hostinger Node.js
+See [managed deployment guide](deploy/hostinger/MANAGED-NODE.md). Production remains subject to HTTPS, database, MFA and UAT release gates.
