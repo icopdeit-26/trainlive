@@ -6,11 +6,10 @@ export type Session =
  | { kind:'staff'; classId:string; staffId:string };
 // The only production-build bearer-token exception is the synthetic GitHub CI
 // environment on a reserved, non-routable example.invalid origin. Hostinger
-// and Vercel real production domains always require cookie-based SSO/MFA.
+// production domains always require cookie-based SSO/MFA.
 export function allowSyntheticStaffFixture():boolean {
  return process.env.CI==='true' &&
   process.env.TRAINLIVE_APP_ORIGIN==='https://trainlive.example.invalid' &&
-  process.env.VERCEL_ENV!=='production' &&
   process.env.TRAINLIVE_TRUST_PROXY!=='caddy';
 }
 function key():Uint8Array {
