@@ -11,11 +11,11 @@ function localAdmin2FAEnabled(): boolean {
 }
 
 function readyConfiguration():boolean {
-  // A real public deployment (Vercel production or a configured public origin)
+  // A real public deployment (production or a configured public origin)
   // must have either OIDC+MFA or explicit standalone Super Admin TOTP 2FA.
   // Ephemeral CI smoke tests run on localhost without a public origin and
   // intentionally use staging-only signed staff fixtures.
-  const publicDeployment=process.env.VERCEL_ENV==='production' ||
+  const publicDeployment=(process.env.NODE_ENV==='production' && process.env.CI!=='true') ||
     Boolean(process.env.TRAINLIVE_APP_ORIGIN);
   const hasStaffMFA=Boolean(staffOIDCConfig()) || localAdmin2FAEnabled();
   return Boolean(process.env.DATABASE_URL_APP && (process.env.TRAINLIVE_JWT_SECRET?.length ?? 0) >= 32 &&
