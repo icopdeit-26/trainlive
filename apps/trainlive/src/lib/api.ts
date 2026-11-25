@@ -37,7 +37,7 @@ export function requireSameOrigin(req:Request):NextResponse|null {
   try{
    // A reverse proxy can expose the public HTTPS origin while Next.js sees
    // an internal http://app:3000 URL. Pin the known public origin when set.
-   const expected=(process.env.TRAINLIVE_TRUST_PROXY==='caddy' && process.env.TRAINLIVE_APP_ORIGIN?.replace(/\/$/,''))
+   const expected=(['caddy','hostinger'].includes(process.env.TRAINLIVE_TRUST_PROXY||'') && process.env.TRAINLIVE_APP_ORIGIN?.replace(/\/$/,''))
      || new URL(req.url).origin;
    if(new URL(origin).origin!==expected)
     return NextResponse.json({error:'cross-origin request forbidden'},{status:403});

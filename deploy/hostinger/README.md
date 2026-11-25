@@ -7,10 +7,7 @@ server, hPanel account, DNS zone, or production secrets have been accessed by th
 
 - **Recommended: Hostinger KVM VPS** (Ubuntu 24.04 + Docker/Compose template).
   Runs Next.js 15, PostgreSQL 16, Caddy automatic HTTPS, and maintenance tooling.
-- Hostinger Business/Cloud managed Node.js supports Next.js apps, but this Docker
-  bundle does **not** target managed web hosting. It would require an independently
-  managed PostgreSQL 16 database, different process/secret configuration, and
-  a separate evaluation of realtime requirements.
+- Hostinger Business/Cloud managed Node.js: use the separate [managed Node.js deployment guide](MANAGED-NODE.md), not this Docker bundle. An independently managed PostgreSQL database and verified ingress are required.
 - Ordinary static/PHP hosting cannot run the TrainLive full-stack app as-is.
 
 This pack does not claim that subsecond WebSocket broadcast is implemented:
@@ -66,6 +63,7 @@ DNS A record unchanged; add a dedicated `trainlive` record.
    - TrainLive sets host-only cookies (no `Domain=.rtiinstitute.id` wildcard; OIDC flow uses `__Host-`) and does not emit `includeSubDomains` on HSTS, so sessions remain strictly isolated from `rtiinstitute.id`.
 2. **If `trainlive.rtiinstitute.id` runs on a dedicated KVM VPS:** use the standard `compose.yaml` (Caddy automatically obtains Let's Encrypt TLS on ports 80/443).
 3. **If `rtiinstitute.id` already owns ports 80/443 on the SAME VPS (existing Nginx/Caddy):**
+   Set `TRAINLIVE_HOSTINGER_PROXY_MODE=shared` in the private env file before bootstrap or upgrade. Set `TRAINLIVE_LOOPBACK_PORT` to a free local port (default 3000); match the external HTTPS proxy upstream. Do not switch proxy modes on an existing live stack without an operator-reviewed cutover.
    Start `db` and `app` using `compose.shared-proxy.yaml` (binds Next.js strictly to `127.0.0.1:3000` and disables the bundled Caddy):
    ```bash
    docker compose --env-file deploy/hostinger/hostinger.env \

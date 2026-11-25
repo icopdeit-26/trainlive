@@ -4,9 +4,14 @@ set -euo pipefail
 set +x
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 env_file="${TRAINLIVE_HOSTINGER_ENV:-$script_dir/hostinger.env}"
-[[ -f "$env_file" ]] || { echo "NO-GO: private hostinger.env not found" >&2; exit 1; }
 command -v curl >/dev/null || { echo "NO-GO: curl missing" >&2; exit 1; }
-domain="$(sed -n 's/^TRAINLIVE_DOMAIN=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+if [[ $# == 2 && "$1" == --domain ]]; then
+ domain="$2"
+elif [[ $# == 0 && -f "$env_file" ]]; then
+ domain="$(sed -n 's/^TRAINLIVE_DOMAIN=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+else
+ echo "Usage: bash deploy/hostinger/smoke.sh [--domain hostname]" >&2; exit 2
+fi
 [[ "$domain" =~ ^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$ && "$domain" != *example* ]] ||
  { echo "NO-GO: invalid production hostname" >&2; exit 1; }
 base="https://$domain"
@@ -19,7 +24,8 @@ http_code="$(curl --silent --show-error --max-time 15 --output /dev/null \
  { echo "NO-GO: public HTTP port 80 is unreachable" >&2; exit 1; }
 [[ "$http_code" == 301 || "$http_code" == 308 ]] ||
  { echo "NO-GO: expected HTTP->HTTPS redirect (301/308), got HTTP $http_code" >&2; exit 1; }
-grep -qi "^location:[[:space:]]*https://$domain" "$tmp/http-headers" ||
+location="$(sed -n 's/^[Ll][Oo][Cc][Aa][Tt][Ii][Oo][Nn]:[[:space:]]*//p' "$tmp/http-headers" | tr -d '\r')"
+[[ "$location" == "$base/" || "$location" == "$base" ]] ||
  { echo "NO-GO: HTTP redirect does not target https://$domain" >&2; exit 1; }
 
 # curl verifies the certificate and DNS by default. Do not use -k.

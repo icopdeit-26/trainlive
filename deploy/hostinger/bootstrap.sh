@@ -40,7 +40,15 @@ if [[ "$local_2fa" != "true" && ( -z "$issuer" || "$issuer" == *example.org* || 
   echo "Enable TRAINLIVE_ADMIN_LOCAL_2FA=true or configure a real MFA-backed OIDC provider first." >&2
   exit 1
 fi
-compose() { docker compose --env-file "$env_file" -f "$compose_file" "$@"; }
+proxy_mode="$(sed -n 's/^TRAINLIVE_HOSTINGER_PROXY_MODE=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+proxy_mode="${proxy_mode:-bundled}"
+compose_files=(-f "$compose_file")
+services=(app proxy)
+if [[ "$proxy_mode" == shared ]]; then
+  compose_files+=(-f "$script_dir/compose.shared-proxy.yaml")
+  services=(app)
+fi
+compose() { docker compose --env-file "$env_file" "${compose_files[@]}" "$@"; }
 compose config --quiet
 compose up -d db
 
@@ -73,7 +81,7 @@ compose run --rm tools tools/trainlive/seed.mjs
 compose run --rm tools tools/trainlive/db-setup.mjs verify
 compose run --rm tools tools/trainlive/db-setup.mjs status
 
-compose up -d --build app proxy
+compose up -d --build "${services[@]}"
 
 app_ready=false
 for i in $(seq 1 30); do

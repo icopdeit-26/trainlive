@@ -6,7 +6,7 @@ on:
       target:
         description: 'Public deployment to verify (read-only)'
         required: true
-        default: vercel
+        default: hostinger
         type: choice
         options:
           - vercel
@@ -60,9 +60,9 @@ jobs:
             echo "FAIL: dedicated admin login page missing; HTTP ${login_status}" >&2
             exit 1
           fi
-          if ! grep -q '/api/auth/staff/start?role=admin' "$login_body"; then
-            echo 'FAIL: SSO admin login action is absent; do not release' >&2
+          if ! grep -q '/api/auth/staff/start?role=admin' "$login_body" && ! grep -q 'name="password"' "$login_body"; then
+            echo 'FAIL: neither SSO action nor local 2FA login form is present; do not release' >&2
             exit 1
           fi
-          echo 'PASS: Admin login page exposes SSO route'
+          echo 'PASS: Admin login page exposes SSO or local 2FA entry'
           echo 'NOTE: This read-only smoke does NOT prove actual MFA sign-in, user authorization, Hostinger SSH, or 25-user UAT.'

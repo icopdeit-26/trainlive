@@ -11,7 +11,7 @@ export function allowSyntheticStaffFixture():boolean {
  return process.env.CI==='true' &&
   process.env.TRAINLIVE_APP_ORIGIN==='https://trainlive.example.invalid' &&
   process.env.VERCEL_ENV!=='production' &&
-  process.env.TRAINLIVE_TRUST_PROXY!=='caddy';
+  !['caddy','hostinger'].includes(process.env.TRAINLIVE_TRUST_PROXY||'');
 }
 function key():Uint8Array {
  const secret=process.env.TRAINLIVE_JWT_SECRET;

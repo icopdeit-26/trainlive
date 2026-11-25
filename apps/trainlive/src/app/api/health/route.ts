@@ -18,6 +18,15 @@ function readyConfiguration():boolean {
   const publicDeployment=process.env.VERCEL_ENV==='production' ||
     Boolean(process.env.TRAINLIVE_APP_ORIGIN);
   const hasStaffMFA=Boolean(staffOIDCConfig()) || localAdmin2FAEnabled();
+  // Managed hosting uses an external PostgreSQL service; fail closed when
+  // public origin or certificate-verified DB TLS is missing.
+  if(process.env.TRAINLIVE_TRUST_PROXY==='hostinger') {
+    try {
+      const origin=new URL(process.env.TRAINLIVE_APP_ORIGIN||'');
+      if(origin.protocol!=='https:' || origin.origin!==process.env.TRAINLIVE_APP_ORIGIN?.replace(/\/$/,'') ||
+        process.env.TRAINLIVE_DB_SSL!=='verify-full')return false;
+    }catch{return false;}
+  }
   return Boolean(process.env.DATABASE_URL_APP && (process.env.TRAINLIVE_JWT_SECRET?.length ?? 0) >= 32 &&
     (!publicDeployment || hasStaffMFA));
 }

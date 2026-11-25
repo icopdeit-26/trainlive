@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { z } from 'zod';
 import { createHmac,randomInt } from 'node:crypto';
+import { isIP } from 'node:net';
 import { transaction } from '@/lib/db';
 import { signParticipant,sessionCookie } from '@/lib/auth';
 import { privateError,requireSameOrigin } from '@/lib/api';
@@ -27,7 +28,14 @@ export async function POST(req:NextRequest) {
   const forwarded=(process.env.VERCEL==='1'
     ? req.headers.get('x-vercel-forwarded-for') : null) ||
     req.headers.get('x-forwarded-for');
-  const clientIp=(forwarded?.split(',')[0]||req.headers.get('x-real-ip')||'unidentified').trim();
+  // Managed ingress may append untrusted forwarding headers. Until the
+  // operator verifies that it overwrites a single client IP, share the safe
+  // unidentified rate-limit bucket rather than allow spoofed addresses.
+  const managed = process.env.TRAINLIVE_TRUST_PROXY==='hostinger';
+  const managedIp=(req.headers.get('x-forwarded-for')||'').trim();
+  const clientIp=managed
+    ? (process.env.TRAINLIVE_TRUST_CLIENT_IP==='true' && isIP(managedIp) ? managedIp : 'unidentified')
+    : (forwarded?.split(',')[0]||req.headers.get('x-real-ip')||'unidentified').trim();
   const secret=process.env.TRAINLIVE_JWT_SECRET||'';
   // Sixteen server-selected, secret-keyed shards avoid a single hot counter
   // across 600 attendees sharing one institutional NAT. Each shard allows 64

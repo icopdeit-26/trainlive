@@ -32,6 +32,14 @@ client_secret="$(read_var TRAINLIVE_OIDC_CLIENT_SECRET)"
 token_auth="$(read_var TRAINLIVE_OIDC_TOKEN_AUTH)"
 domains="$(read_var TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS)"
 pool_max="$(read_var TRAINLIVE_DB_POOL_MAX)"
+proxy_mode="$(read_var TRAINLIVE_HOSTINGER_PROXY_MODE)"
+proxy_mode="${proxy_mode:-bundled}"
+loopback_port="$(read_var TRAINLIVE_LOOPBACK_PORT)"
+loopback_port="${loopback_port:-3000}"
+[[ "$proxy_mode" == bundled || "$proxy_mode" == shared ]] || die "Proxy mode must be bundled or shared"
+[[ "$loopback_port" =~ ^[1-9][0-9]{0,4}$ ]] && (( loopback_port >= 1024 && loopback_port <= 65535 )) || die "Loopback port must be 1024-65535"
+compose_files=(-f "$script_dir/compose.yaml")
+if [[ "$proxy_mode" == shared ]]; then compose_files+=(-f "$script_dir/compose.shared-proxy.yaml"); fi
 [[ "$owner" =~ ^[0-9a-f]{64}$ && "$runtime" =~ ^[0-9a-f]{64}$ && "$owner" != "$runtime" ]] ||
  die "Set two different 64-hex PostgreSQL passwords with openssl rand -hex 32"
 [[ "$jwt" =~ ^[0-9a-f]{64}$ && "$jwt" != "$owner" && "$jwt" != "$runtime" ]] ||
@@ -68,7 +76,7 @@ if [[ -n "$pool_max" ]]; then
 fi
 (
  cd "$repo_root"
- docker compose --env-file "$env_file" -f "$script_dir/compose.yaml" config --quiet >/dev/null
+ docker compose --env-file "$env_file" "${compose_files[@]}" config --quiet >/dev/null
 ) || die "Invalid private Docker Compose configuration"
 if [[ "$local_2fa" == "true" && "$oidc_partial" != true ]]; then
  note "Secrets, DNS hostname, Standalone Admin 2FA mode and Compose configuration are valid"

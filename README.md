@@ -1,6 +1,8 @@
 # TrainLive
 
-Repository utama: https://github.com/elanghaqeem-hash/CustomerTrust (branch main).
+Repository utama: https://github.com/serayamg/trainlive (branch main).
+Target production: https://trainlive.rtiinstitute.id/ (Hostinger; go-live requires verification).
+Managed Node.js: [deployment guide](deploy/hostinger/MANAGED-NODE.md). The historical Vercel notes below refer to the legacy CustomerTrust deployment, not evidence of Hostinger readiness.
 Vercel production: https://ct-kohl.vercel.app/ (project ct, team collman).
 
 > **Release status (2026-11-05, verified):** Production project `ct` now builds and serves the **actual Next.js TrainLive UI** from `apps/trainlive` at https://ct-kohl.vercel.app/. The production application is **NOT ready for participant use**: `/api/health` returns HTTP 503 (`setup_required`) because `DATABASE_URL_APP` is not configured, and the production database and staff SSO/MFA have not been provisioned. Deployment `dpl_554EifomQajpybv3ZkJMVde5JVEJ` built successfully from commit `c5b95a44f1a7ffb46a62fedb872831a8a891072a`; a second deployment is being validated for Node.js 22.x and Singapore (`sin1`) runtime. Staging remains protected. GitHub CI passes database tests on its ephemeral PostgreSQL service but does **not** prove production database readiness. Existing P0/P1/P2 tickets #2–#8 remain open.

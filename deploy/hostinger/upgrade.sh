@@ -15,7 +15,15 @@ cd "$repo_root"
 [[ -f "$env_file" ]] || { echo "NO-GO: missing $env_file" >&2; exit 1; }
 bash "$script_dir/preflight.sh"
 
-compose() { docker compose --env-file "$env_file" -f "$compose_file" "$@"; }
+proxy_mode="$(sed -n 's/^TRAINLIVE_HOSTINGER_PROXY_MODE=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+proxy_mode="${proxy_mode:-bundled}"
+compose_files=(-f "$compose_file")
+services=(app proxy)
+if [[ "$proxy_mode" == shared ]]; then
+  compose_files+=(-f "$script_dir/compose.shared-proxy.yaml")
+  services=(app)
+fi
+compose() { docker compose --env-file "$env_file" "${compose_files[@]}" "$@"; }
 
 compose exec -T db pg_isready -U trainlive_owner -d trainlive >/dev/null 2>&1 || {
   echo "NO-GO: PostgreSQL container is not running/healthy. Start db first or inspect logs." >&2
@@ -62,7 +70,7 @@ compose run --rm tools tools/trainlive/seed.mjs
 compose run --rm tools tools/trainlive/db-setup.mjs verify
 
 echo "Step 5/6: Rebuilding and restarting app and proxy..."
-compose up -d --build app proxy
+compose up -d --build "${services[@]}"
 
 app_ready=false
 for i in $(seq 1 30); do

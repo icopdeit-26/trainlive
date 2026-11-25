@@ -3,7 +3,7 @@
 // issuer, audience, verified email and MFA must still be enforced.
 import assert from 'node:assert/strict';
 import {generateKeyPair,exportJWK,SignJWT} from 'jose';
-import {discover,verifiedIdentity,staffOIDCConfig} from '../src/lib/staff-oidc.ts';
+import {discover,verifiedIdentity,staffOIDCConfig,matchesPublicOrigin} from '../src/lib/staff-oidc.ts';
 
 // Auth0 confidential clients must not advertise a login before the token
 // exchange secret exists. This is an isolated environment-only regression.
@@ -86,4 +86,29 @@ try {
  console.log('PASS: Auth0 issuer trailing slash, exact signature issuer, approved Gmail, MFA, email verification, and discovery mismatch');
 } finally {
  globalThis.fetch=oldFetch;
+}
+
+ // Proxy origin regression: pin host + protocol; never trust a foreign or
+ // ambiguous forwarded host, and do not enable forwarding implicitly.
+const savedProxy=process.env.TRAINLIVE_TRUST_PROXY;
+try {
+ const origin='https://trainlive.rtiinstitute.id';
+ const request=(host='trainlive.rtiinstitute.id',forwarded=host,proto='https')=>new Request('http://127.0.0.1:3000/api/auth/staff/callback',{
+  headers:{host,'x-forwarded-host':forwarded,'x-forwarded-proto':proto}
+ });
+ for(const proxy of ['hostinger','caddy']){
+  process.env.TRAINLIVE_TRUST_PROXY=proxy;
+  assert.equal(matchesPublicOrigin(request(),origin),true);
+  assert.equal(matchesPublicOrigin(request('other.invalid'),origin),false);
+  assert.equal(matchesPublicOrigin(request('trainlive.rtiinstitute.id','other.invalid'),origin),false);
+  assert.equal(matchesPublicOrigin(request('trainlive.rtiinstitute.id','trainlive.rtiinstitute.id, other.invalid'),origin),false);
+  assert.equal(matchesPublicOrigin(request('trainlive.rtiinstitute.id','trainlive.rtiinstitute.id','http'),origin),false);
+ }
+ delete process.env.TRAINLIVE_TRUST_PROXY;
+ assert.equal(matchesPublicOrigin(request(),origin),false);
+ assert.equal(matchesPublicOrigin(new Request(origin+'/api/auth/staff/callback'),origin),true);
+ console.log('PASS: Hostinger/Caddy origin pinning, ambiguous/foreign headers denied');
+}finally{
+ if(savedProxy===undefined)delete process.env.TRAINLIVE_TRUST_PROXY;
+ else process.env.TRAINLIVE_TRUST_PROXY=savedProxy;
 }

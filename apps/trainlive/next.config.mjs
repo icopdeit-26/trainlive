@@ -19,6 +19,10 @@ const csp = [
 const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Opt-in only: reduce parallel build memory on constrained managed hosting.
+  ...(process.env.TRAINLIVE_BUILD_LOW_MEMORY === 'true' ? {
+    experimental: { cpus: 1, webpackMemoryOptimizations: true }
+  } : {}),
   async headers() {
     return [{
       source: '/:path*',

@@ -70,12 +70,12 @@ export function staffOIDCConfig():StaffOIDCConfig|null {
   tokenAuth:process.env.TRAINLIVE_OIDC_TOKEN_AUTH==='client_secret_basic'?'client_secret_basic':'client_secret_post'
  };
 }
-// Behind a private Caddy proxy, Next.js may see an internal request URL.
-// Trust forwarding only in explicitly configured Caddy mode when all public
+// Behind a private Caddy or managed Hostinger proxy, Next.js may see an internal request URL.
+// Trust forwarding only in an explicitly configured proxy mode when all public
 // origin headers agree (the app port is not published to the host).
 export function matchesPublicOrigin(req:Request,expected:string):boolean {
   if(new URL(req.url).origin===expected)return true;
-  if(process.env.TRAINLIVE_TRUST_PROXY!=='caddy')return false;
+  if(!['caddy','hostinger'].includes(process.env.TRAINLIVE_TRUST_PROXY||''))return false;
   try {
     const host=new URL(expected).host;
     return req.headers.get('host')===host &&
