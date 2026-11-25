@@ -1,7 +1,7 @@
 # AGENTS.md — TrainLive
 
 ## Source of truth
-- Repository: `elanghaqeem-hash/CustomerTrust`
+- Repository: `serayamg/trainlive`
 - Default integration branch: `main`
 - All substantive TrainLive project file changes requested in ChatGPT must be reflected in this repository, not left only in chat, whenever the connected GitHub tools support the required file operations.
 
@@ -24,12 +24,9 @@
 - Preserve attribution and project document fidelity; avoid unrequested content rewrites.
 - When implementation is blocked, disclose what was and was not completed.
 
-## Production deployment target — Vercel
-- **Production URL:** https://ct-kohl.vercel.app/
-- **Vercel project:** `ct` (project ID `prj_csqddt8RBv8OEk33vJi2WObzHvR8`).
-- **Vercel team:** `collman` (team ID `team_Y6DNKOu4wHEjmSax8LeZ1B7J`).
-- **Git source:** GitHub `elanghaqeem-hash/CustomerTrust`, branch `main`.
-- Git integration is already linked; pushes to `main` trigger Vercel production builds.
-- After every successful code commit affecting deployment, verify Vercel's **latest production deployment SHA and READY state**, then request the production URL and confirm HTTP 200 and relevant UI/functional checks. A READY build alone does not prove the app works.
-- If the build or smoke test fails, report the failure, inspect Vercel logs and correct it; never claim the deployment is live before verification.
-- Do not deploy placeholder-only features as completed product features; the initial `index.html` is an explicit landing page pending functional TrainLive implementation.
+## Production deployment target — Hostinger only
+- Production URL: https://trainlive.rtiinstitute.id/
+- Git source: `serayamg/trainlive`, branch `main`.
+- Deploy on Hostinger KVM VPS using `deploy/hostinger/compose.yaml`, PostgreSQL 16, Caddy and local administrator TOTP 2FA. External OIDC is optional, not required.
+- First installation uses bootstrap.sh; existing databases use upgrade.sh after backup. Never wipe persistent volumes.
+- Verify GitHub CI, public HTTPS, `/api/health` ready:true, administrator MFA and class isolation before opening participant access. Do not claim live deployment without VPS evidence.
