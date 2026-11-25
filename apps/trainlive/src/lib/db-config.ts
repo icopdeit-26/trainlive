@@ -54,16 +54,12 @@ export function runtimePoolConfig(connectionString = process.env.DATABASE_URL_AP
     : mode === 'require' ? { rejectUnauthorized: false }
     : { rejectUnauthorized: true, ca: caBundle() };
 
-  // Serverless functions each hold their own pool: keep it small so many
-  // concurrent instances do not exhaust the database's connection limit.
-  // Use the provider's pooled (PgBouncer transaction-mode) endpoint on Vercel;
-  // SET LOCAL ROLE and set_config(...,true) are transaction-scoped and safe there.
-  const serverless = Boolean(process.env.VERCEL);
+  // Persistent Node.js process on Hostinger; one bounded pool per process.
   return {
     connectionString: url.toString(),
     ssl,
-    max: intEnv('TRAINLIVE_DB_POOL_MAX', serverless ? 3 : 10, 1, 50),
-    idleTimeoutMillis: serverless ? 10000 : 30000,
+    max: intEnv('TRAINLIVE_DB_POOL_MAX', 20, 1, 50),
+    idleTimeoutMillis: 30000,
     connectionTimeoutMillis: intEnv('TRAINLIVE_DB_CONNECT_TIMEOUT_MS', 5000, 500, 30000),
     statement_timeout: 8000,
     query_timeout: 10000,
