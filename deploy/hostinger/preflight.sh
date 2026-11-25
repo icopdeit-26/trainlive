@@ -25,6 +25,7 @@ owner="$(read_var POSTGRES_PASSWORD)"
 runtime="$(read_var TRAINLIVE_APP_DB_PASSWORD)"
 jwt="$(read_var TRAINLIVE_JWT_SECRET)"
 domain="$(read_var TRAINLIVE_DOMAIN)"
+local_2fa="$(read_var TRAINLIVE_ADMIN_LOCAL_2FA)"
 issuer="$(read_var TRAINLIVE_OIDC_ISSUER)"
 client="$(read_var TRAINLIVE_OIDC_CLIENT_ID)"
 client_secret="$(read_var TRAINLIVE_OIDC_CLIENT_SECRET)"
@@ -37,16 +38,27 @@ pool_max="$(read_var TRAINLIVE_DB_POOL_MAX)"
  die "Set a third independent 64-hex JWT signing secret"
 [[ "$domain" =~ ^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$ && "$domain" != *example* && "$domain" != *localhost* ]] ||
  die "Set a real hostname such as trainlive.rtiinstitute.id"
-[[ "$issuer" == https://* && "$issuer" != *example.* && "$issuer" != *localhost* &&
-   "$client" != "" && "$client" != *REPLACE* &&
-   "$domains" != "" && "$domains" != *example.* && "$domains" != *REPLACE* ]] ||
- die "Configure a real HTTPS OIDC issuer, client ID and approved email domains"
-[[ "$domains" =~ ^[a-z0-9.-]+(\.[a-z]{2,})(,[a-z0-9.-]+(\.[a-z]{2,}))*$ ]] ||
- die "Allowed email domains must be a comma-separated list of real domains"
-issuer_no_slash="${issuer%/}"
-if [[ "$issuer_no_slash" == *.auth0.com && -z "$client_secret" ]]; then
- die "Auth0 Regular Web Applications require TRAINLIVE_OIDC_CLIENT_SECRET"
+
+oidc_partial=false
+if [[ -n "$issuer" || -n "$client" || -n "$domains" ]]; then oidc_partial=true; fi
+
+if [[ "$local_2fa" != "true" && "$oidc_partial" != true ]]; then
+ die "Enable TRAINLIVE_ADMIN_LOCAL_2FA=true (standalone 2FA) OR configure a real HTTPS OIDC IdP"
 fi
+
+if [[ "$oidc_partial" == true || "$local_2fa" != "true" ]]; then
+ [[ "$issuer" == https://* && "$issuer" != *example.* && "$issuer" != *localhost* &&
+    "$client" != "" && "$client" != *REPLACE* &&
+    "$domains" != "" && "$domains" != *example.* && "$domains" != *REPLACE* ]] ||
+  die "Configure a real HTTPS OIDC issuer, client ID and approved email domains"
+ [[ "$domains" =~ ^[a-z0-9.-]+(\.[a-z]{2,})(,[a-z0-9.-]+(\.[a-z]{2,}))*$ ]] ||
+  die "Allowed email domains must be a comma-separated list of real domains"
+ issuer_no_slash="${issuer%/}"
+ if [[ "$issuer_no_slash" == *.auth0.com && -z "$client_secret" ]]; then
+  die "Auth0 Regular Web Applications require TRAINLIVE_OIDC_CLIENT_SECRET"
+ fi
+fi
+
 if [[ -n "$token_auth" && "$token_auth" != "client_secret_post" && "$token_auth" != "client_secret_basic" ]]; then
  die "TRAINLIVE_OIDC_TOKEN_AUTH must be client_secret_post or client_secret_basic"
 fi
@@ -58,7 +70,11 @@ fi
  cd "$repo_root"
  docker compose --env-file "$env_file" -f "$script_dir/compose.yaml" config --quiet >/dev/null
 ) || die "Invalid private Docker Compose configuration"
-note "Secrets, DNS hostname, SSO field shape and Compose configuration are valid"
+if [[ "$local_2fa" == "true" && "$oidc_partial" != true ]]; then
+ note "Secrets, DNS hostname, Standalone Admin 2FA mode and Compose configuration are valid"
+else
+ note "Secrets, DNS hostname, OIDC SSO field shape and Compose configuration are valid"
+fi
 [[ -d /proc ]] && command -v free >/dev/null && {
  ram_mb="$(free -m | awk '/^Mem:/ {print $2}')"
  if [[ "$ram_mb" =~ ^[0-9]+$ ]] && (( ram_mb < 4096 )); then
@@ -82,4 +98,4 @@ if [[ "$check_dns" == true ]]; then
  note "Domain DNS resolves to $resolved. Independently confirm it points to YOUR VPS, not another server"
 fi
 note "PASS: environment, secrets and Compose configuration satisfy Hostinger preflight checks"
-note "This is not a production go-live certificate; browser MFA, restore drill, UAT and privacy approval remain mandatory"
+note "This is not a production go-live certificate; admin 2FA login, restore drill, UAT and privacy approval remain mandatory"

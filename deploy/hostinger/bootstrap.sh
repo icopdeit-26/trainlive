@@ -21,6 +21,7 @@ read_var() { sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d '\r'; }
 db_owner_pass="$(read_var POSTGRES_PASSWORD)"
 db_app_pass="$(read_var TRAINLIVE_APP_DB_PASSWORD)"
 jwt_secret="$(read_var TRAINLIVE_JWT_SECRET)"
+local_2fa="$(read_var TRAINLIVE_ADMIN_LOCAL_2FA)"
 issuer="$(read_var TRAINLIVE_OIDC_ISSUER)"
 client_id="$(read_var TRAINLIVE_OIDC_CLIENT_ID)"
 domains="$(read_var TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS)"
@@ -31,10 +32,12 @@ if [[ ! "$db_owner_pass" =~ ^[0-9a-f]{64}$ ||
   echo "Use two DIFFERENT 64-character lowercase hex DB passwords (openssl rand -hex 32)." >&2
   exit 1
 fi
-if [[ "${#jwt_secret}" -lt 32 || "$jwt_secret" == *REPLACE* ||
-      "$issuer" == *example.org* || "$client_id" == *REPLACE* ||
-      "$domains" == *example.org* ]]; then
-  echo "Set a real JWT signing secret and a real MFA-backed OIDC provider first." >&2
+if [[ "${#jwt_secret}" -lt 32 || "$jwt_secret" == *REPLACE* ]]; then
+  echo "Set a real 64-hex JWT signing secret first." >&2
+  exit 1
+fi
+if [[ "$local_2fa" != "true" && ( -z "$issuer" || "$issuer" == *example.org* || "$client_id" == *REPLACE* || "$domains" == *example.org* ) ]]; then
+  echo "Enable TRAINLIVE_ADMIN_LOCAL_2FA=true or configure a real MFA-backed OIDC provider first." >&2
   exit 1
 fi
 compose() { docker compose --env-file "$env_file" -f "$compose_file" "$@"; }
@@ -87,4 +90,5 @@ fi
 
 echo "Bootstrap complete and internal health verified. Run: bash deploy/hostinger/smoke.sh"
 echo "Public URL: https://${domain}/api/health"
-echo "DO NOT open participant registration until class creation, staff SSO/MFA, backup restore drill and browser UAT pass."
+echo "Admin Login: https://${domain}/admin/login"
+echo "Next: create your first class, run assign-staff.mjs + promote-admin.mjs + setup-admin-2fa.mjs, then verify 2FA login and backup/restore."

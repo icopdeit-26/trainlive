@@ -25,7 +25,8 @@ const pwHash = hashPassword('RtiAdmin!2026#Secure');
 assert.ok(pwHash.startsWith('scrypt$16384$8$1$'), 'scrypt format expected');
 assert.equal(verifyPassword('RtiAdmin!2026#Secure', pwHash), true, 'valid password must pass');
 assert.equal(verifyPassword('wrong-password', pwHash), false, 'wrong password must fail');
-assert.equal(verifyPassword('RtiAdmin!2026#Secure', pwHash.slice(0, -2) + '00'), false, 'tampered hash must fail');
+const tamperedHash = pwHash.slice(0, -2) + (pwHash.endsWith('00') ? 'ff' : '00');
+assert.equal(verifyPassword('RtiAdmin!2026#Secure', tamperedHash), false, 'tampered hash must fail');
 
 // 2. RFC 4648 Base32 round-trip + known vector
 const rfcSecretRaw = Buffer.from('12345678901234567890', 'ascii');
@@ -44,7 +45,8 @@ assert.equal(secret.length, 32, '160-bit Base32 secret should be 32 chars');
 assert.equal(formatManualKey(secret).split(' ').length, 8);
 const encrypted = encryptTotpSecret(secret);
 assert.equal(decryptTotpSecret(encrypted), secret, 'AES-GCM round-trip must preserve TOTP secret');
-assert.throws(() => decryptTotpSecret(encrypted.slice(0, -2) + 'AA'), 'tampered ciphertext must fail');
+const tamperedEnc = encrypted.slice(0, -2) + (encrypted.endsWith('AA') ? 'BB' : 'AA');
+assert.throws(() => decryptTotpSecret(tamperedEnc), 'tampered ciphertext must fail');
 
 // 5. TOTP verification: current window, ±1 skew, out-of-window, replay prevention
 const nowMs = 1730000000000;

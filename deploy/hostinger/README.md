@@ -78,8 +78,8 @@ DNS A record unchanged; add a dedicated `trainlive` record.
 ## 1. Clone and provision secrets
 
 ```bash
-git clone https://github.com/elanghaqeem-hash/CustomerTrust.git
-cd CustomerTrust
+git clone https://github.com/serayamg/trainlive.git
+cd trainlive
 cp deploy/hostinger/hostinger.env.example deploy/hostinger/hostinger.env
 chmod 600 deploy/hostinger/hostinger.env
 openssl rand -hex 32  # run 3 times: owner DB, app DB, JWT secret
@@ -162,9 +162,23 @@ authorized lifecycle controls. **Do not use**
 `tools/trainlive/provision-facilitator.mjs` for production: that staging-only
 tool prints a bearer token.
 
-For an authorized master admin, a trusted operator may use
-`tools/trainlive/promote-admin.mjs` after staff assignment; this is a
-privileged audited operation, NOT part of automatic bootstrap.
+For an authorized master admin, a trusted operator promotes the assigned facilitator and sets a strong password for Standalone Email + Password + TOTP 2FA (migration `019_admin_local_2fa.sql`):
+
+```bash
+docker compose --env-file deploy/hostinger/hostinger.env \
+  -f deploy/hostinger/compose.yaml run --rm tools \
+  tools/trainlive/promote-admin.mjs CLASS_UUID admin@rtiinstitute.id APPROVE-TRAINLIVE-SUPER-ADMIN
+
+docker compose --env-file deploy/hostinger/hostinger.env \
+  -f deploy/hostinger/compose.yaml run --rm tools \
+  tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@rtiinstitute.id "StrongAdminPassword123!"
+```
+
+On the first sign-in at `https://trainlive.rtiinstitute.id/admin/login`, TrainLive displays a TOTP QR code to enroll Google Authenticator / Authy / Microsoft Authenticator. All subsequent logins require email, password and a live 6-digit 2FA code.
+
+*(Optional: for external OIDC SSO + MFA, configure `TRAINLIVE_OIDC_*` in `hostinger.env`.)*
+
+
 
 ## Login Administrator (satu URL tanpa mengetahui ID kelas)
 

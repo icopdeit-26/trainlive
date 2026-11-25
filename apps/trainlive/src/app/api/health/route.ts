@@ -6,14 +6,20 @@ import { staffOIDCConfig } from '@/lib/staff-oidc';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+function localAdmin2FAEnabled(): boolean {
+  return process.env.TRAINLIVE_ADMIN_LOCAL_2FA === 'true';
+}
+
 function readyConfiguration():boolean {
   // A real public deployment (Vercel production or a configured public origin)
-  // must have staff SSO/MFA. Ephemeral CI smoke tests run on localhost without
-  // a public origin and intentionally use staging-only signed staff fixtures.
+  // must have either OIDC+MFA or explicit standalone Super Admin TOTP 2FA.
+  // Ephemeral CI smoke tests run on localhost without a public origin and
+  // intentionally use staging-only signed staff fixtures.
   const publicDeployment=process.env.VERCEL_ENV==='production' ||
     Boolean(process.env.TRAINLIVE_APP_ORIGIN);
+  const hasStaffMFA=Boolean(staffOIDCConfig()) || localAdmin2FAEnabled();
   return Boolean(process.env.DATABASE_URL_APP && (process.env.TRAINLIVE_JWT_SECRET?.length ?? 0) >= 32 &&
-    (!publicDeployment || staffOIDCConfig()));
+    (!publicDeployment || hasStaffMFA));
 }
 
 // This endpoint is a readiness probe, not merely a check for env var presence.
@@ -23,6 +29,7 @@ export async function GET() {
   if (!readyConfiguration()) {
     return NextResponse.json({service:'trainlive', status:'setup_required', ready:false}, {status:503,headers});
   }
+  const requireLocal2FA = localAdmin2FAEnabled();
   try {
     const checks = await transaction(null, async db => {
       const result = await db.query<{
@@ -41,7 +48,11 @@ export async function GET() {
                   to_regprocedure('trainlive.lms_admin_catalog(uuid)') IS NOT NULL
                   AND to_regprocedure('trainlive.lms_learner_catalog(uuid)') IS NOT NULL
                 ))
-                  AS runtime_procedures_ready`, [LMS_ENABLED]);
+                AND (NOT $2::boolean OR (
+                  to_regprocedure('trainlive.lookup_super_admin_2fa(text)') IS NOT NULL
+                  AND to_regprocedure('trainlive.complete_admin_2fa_login(uuid,uuid,bigint)') IS NOT NULL
+                ))
+                  AS runtime_procedures_ready`, [LMS_ENABLED, requireLocal2FA]);
       const row=result.rows[0];
       if(!row)return undefined;
       return {

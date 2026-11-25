@@ -3,6 +3,7 @@ import {randomInt} from 'node:crypto';
 import {z} from 'zod';
 import {transaction} from '@/lib/db';
 import {guardClass,privateError,requireSameOrigin} from '@/lib/api';
+import {sessionCookie,signStaff} from '@/lib/auth';
 import {DEFAULT_TRAINING_SUBTITLE,THEME_PRESET_IDS} from '@/lib/themes';
 
 export const runtime='nodejs';
@@ -77,7 +78,20 @@ export async function POST(req:Request,{params}:{params:Promise<{classId:string}
       [classId,name,batch,date,joinCode(),client,trainingTitle,subtitle,theme]
      )).rows[0]?.result;
     });
-    return NextResponse.json(created,{status:201,headers:{'Cache-Control':'no-store'}});
+    const res=NextResponse.json(created,{status:201,headers:{'Cache-Control':'no-store'}});
+    // When a browser MFA/2FA-authenticated Super Admin creates a class, issue a
+    // class-scoped session cookie for the new class (where admin_create_themed_class
+    // already assigned them as facilitator). Bearer-token CI callers receive no cookie.
+    const newClassId=typeof created?.classId==='string'?created.classId:null;
+    const isBearer=req.headers.get('authorization')?.startsWith('Bearer ');
+    if(newClassId && !isBearer){
+     const newToken=await signStaff(newClassId,auth.staffId!);
+     const secure=process.env.NODE_ENV==='production'||req.headers.get('x-forwarded-proto')==='https';
+     res.cookies.set(sessionCookie(newClassId),newToken,{
+      httpOnly:true,secure,sameSite:'lax',path:'/',maxAge:8*3600
+     });
+    }
+    return res;
    }catch(e){
     if((e as {code?:string}).code==='23505'&&attempt<7)continue;
     throw e;
