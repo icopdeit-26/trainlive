@@ -14,8 +14,7 @@ server, hPanel account, DNS zone, or production secrets have been accessed by th
 - Ordinary static/PHP hosting cannot run the TrainLive full-stack app as-is.
 
 This pack does not claim that subsecond WebSocket broadcast is implemented:
-the current application uses polling. Use a separate authorized realtime provider
-or a class-scoped WebSocket service once implemented and tested.
+the current application uses polling. Implement and test a class-scoped WebSocket service on the same Hostinger VPS before claiming realtime readiness.
 
 ## Prerequisites
 
@@ -30,7 +29,7 @@ or a class-scoped WebSocket service once implemented and tested.
    Next.js 3000 to the public internet.
 4. A production-approved PostgreSQL hosting location, DPA/privacy assessment and
    retention policy for participant names, answers, attendance and scores.
-5. A company OIDC identity provider configured for verified email and enforced MFA.
+5. For standalone admin use local password + TOTP 2FA. For optional external staff SSO, use a company OIDC identity provider configured for verified email and enforced MFA.
    Register **HTTPS callback** `https://trainlive.rtiinstitute.id/api/auth/staff/callback`.
    Record issuer URL, client ID, optional client secret, and approved staff email domains.
    The provider's verified ID token must include `amr` factors that prove MFA,
@@ -171,7 +170,7 @@ docker compose --env-file deploy/hostinger/hostinger.env \
 
 docker compose --env-file deploy/hostinger/hostinger.env \
   -f deploy/hostinger/compose.yaml run --rm tools \
-  tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@rtiinstitute.id "StrongAdminPassword123!"
+  tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@rtiinstitute.id "<unique-password-from-secure-operator-input>"
 ```
 
 On the first sign-in at `https://trainlive.rtiinstitute.id/admin/login`, TrainLive displays a TOTP QR code to enroll Google Authenticator / Authy / Microsoft Authenticator. All subsequent logins require email, password and a live 6-digit 2FA code.
