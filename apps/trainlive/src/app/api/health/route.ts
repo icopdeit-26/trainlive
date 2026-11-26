@@ -44,6 +44,10 @@ export async function GET() {
                 AND to_regprocedure('trainlive.lock_live_class_for_response()') IS NOT NULL
                 AND to_regprocedure('trainlive.public_class_branding(text)') IS NOT NULL
                 AND to_regprocedure('trainlive.admin_update_class_branding(uuid,text,text)') IS NOT NULL
+                AND to_regprocedure('trainlive.enterprise_workspace(uuid)') IS NOT NULL
+                AND to_regprocedure('trainlive.enterprise_change_assignment(uuid,uuid,text,text)') IS NOT NULL
+                AND to_regprocedure('trainlive.class_flow_config(uuid)') IS NOT NULL
+                AND to_regprocedure('trainlive.save_class_flow(uuid,jsonb)') IS NOT NULL
                 AND to_regprocedure('trainlive.executive_dashboard(uuid,date,date,uuid)') IS NOT NULL
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.executive_dashboard(uuid,date,date,uuid)'),'EXECUTE')
                 AND to_regprocedure('trainlive.tenant_profile(uuid)') IS NOT NULL
@@ -90,6 +94,10 @@ export async function GET() {
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.verify_certificate(text)'),'EXECUTE')
                 AND to_regprocedure('trainlive.own_certificates(uuid)') IS NOT NULL
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.own_certificates(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.issue_certificate_claim_token(uuid,uuid,text,integer)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.issue_certificate_claim_token(uuid,uuid,text,integer)'),'EXECUTE')
+                AND to_regprocedure('trainlive.redeem_certificate_claim_token(uuid,text)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.redeem_certificate_claim_token(uuid,text)'),'EXECUTE')
                 AND to_regprocedure('trainlive.attendance_approval_register(uuid)') IS NOT NULL
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.attendance_approval_register(uuid)'),'EXECUTE')
                 AND to_regprocedure('trainlive.submit_attendance_approval(uuid,uuid,text)') IS NOT NULL
@@ -114,6 +122,10 @@ export async function GET() {
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.privacy_retention_register_page(uuid,integer,integer)'),'EXECUTE')
                 AND to_regprocedure('trainlive.privacy_subject_request_register_page(uuid,integer,integer)') IS NOT NULL
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.privacy_subject_request_register_page(uuid,integer,integer)'),'EXECUTE')
+                AND to_regprocedure('trainlive.privacy_retention_register_query(uuid,integer,integer,text,text,text,text)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.privacy_retention_register_query(uuid,integer,integer,text,text,text,text)'),'EXECUTE')
+                AND to_regprocedure('trainlive.privacy_subject_request_register_query(uuid,integer,integer,text,text,text,boolean)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.privacy_subject_request_register_query(uuid,integer,integer,text,text,text,boolean)'),'EXECUTE')
                 AND (NOT $1::boolean OR (
                   to_regprocedure('trainlive.lms_admin_catalog(uuid)') IS NOT NULL
                   AND to_regprocedure('trainlive.lms_learner_catalog(uuid)') IS NOT NULL
