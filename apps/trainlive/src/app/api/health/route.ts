@@ -126,6 +126,14 @@ export async function GET() {
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.privacy_retention_register_query(uuid,integer,integer,text,text,text,text)'),'EXECUTE')
                 AND to_regprocedure('trainlive.privacy_subject_request_register_query(uuid,integer,integer,text,text,text,boolean)') IS NOT NULL
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.privacy_subject_request_register_query(uuid,integer,integer,text,text,text,boolean)'),'EXECUTE')
+                AND to_regprocedure('trainlive.privacy_governance_center(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.privacy_governance_center(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.attendance_approval_history_list(uuid,uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.attendance_approval_history_list(uuid,uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.attendance_approval_export_rows(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.attendance_approval_export_rows(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.evaluation_l3_l4_register(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.evaluation_l3_l4_register(uuid)'),'EXECUTE')
                 AND (NOT $1::boolean OR (
                   to_regprocedure('trainlive.lms_admin_catalog(uuid)') IS NOT NULL
                   AND to_regprocedure('trainlive.lms_learner_catalog(uuid)') IS NOT NULL

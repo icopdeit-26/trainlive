@@ -10,8 +10,8 @@
 ## Mandatory Evidence Required Before Production GO
 
 1. **Exact candidate commit & green CI run:** Full `TrainLive integration` GitHub Actions run PASS with zero skipped mandatory steps on the exact release SHA.
-2. **Database migrations & SQL regression:** All **57 migrations (`001`–`057`)** and **46 SQL tests (`01`–`46`, including enterprise suite `14`–`46`)** PASS on fresh DB and upgrade path; migration checksums and advisory lock verified.
-3. **Application quality & unit tests:** `tsc --noEmit` (0 errors), `next build` (0 warnings/errors), `validate-seed.mjs`, and all **6 unit test suites** (`admin-2fa.mjs`, `oidc-issuer.mjs`, `oidc-google.mjs`, `themes.mjs`, `operations-telemetry.mjs`, `certificate-pdf.mjs`) PASS.
+2. **Database migrations & SQL regression:** All **60 migrations (`001`–`060`)** and **49 SQL tests (`01`–`49`, including enterprise suite `14`–`49`)** PASS on fresh DB and upgrade path; migration checksums and advisory lock verified.
+3. **Application quality & unit tests:** `tsc --noEmit` (0 errors), `next build` (0 warnings/errors), `validate-seed.mjs`, and all **7 unit test suites** (`admin-2fa.mjs`, `oidc-issuer.mjs`, `oidc-google.mjs`, `themes.mjs`, `operations-telemetry.mjs`, `certificate-pdf.mjs`, `csv-security.mjs`) PASS.
 4. **Dependency security:** Zero critical vulnerabilities (`npm audit --omit=dev --audit-level=critical` PASS); residual high advisories (`BL-007`) formally remediated or risk-accepted.
 5. **Security & Isolation:** Tenant/class RLS isolation, maker-checker enforcement (attendance, certificates, retention, DSR), local TOTP opt-in fail-closed (`404` when disabled), `certificate_only` JWT scope isolation, and public `/verify-certificate` privacy verified.
 6. **Hostinger KVM VPS Infrastructure:** Migrate `trainlive.rtiinstitute.id` to dedicated Hostinger KVM VPS running `deploy/hostinger/compose.yaml` (two-network architecture: `edge` + `private_db internal: true`), Caddy TLS, PostgreSQL 16, local TOTP 2FA.
