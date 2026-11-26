@@ -192,7 +192,7 @@ jobs:
           npm run build --prefix apps/trainlive
       - name: Admin login page is served without a class ID
         run: |
-          npm run start --prefix apps/trainlive -- -p 3350 > /tmp/trainlive-admin-login.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3350 > /tmp/trainlive-admin-login.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do
@@ -277,7 +277,7 @@ jobs:
           # Mimic non-Vercel production without using a real identity provider or bank data.
           env -u CI -u VERCEL_ENV NODE_ENV=production \
             TRAINLIVE_APP_ORIGIN=https://trainlive.rtiinstitute.id \
-            npm run start --prefix apps/trainlive -- -p 3341 > /tmp/trainlive-prod-guard.log 2>&1 &
+            node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3341 > /tmp/trainlive-prod-guard.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           class_id="$(jq -r '.class_id' /tmp/trainlive-class-a.json)"
@@ -310,7 +310,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm run start --prefix apps/trainlive -- -p 3335 > /tmp/trainlive-staff.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3335 > /tmp/trainlive-staff.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           for i in $(seq 1 60); do
@@ -452,7 +452,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm run start --prefix apps/trainlive -- -p 3333 > /tmp/trainlive-server.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3333 > /tmp/trainlive-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           for i in $(seq 1 60); do
@@ -483,7 +483,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          npm run start --prefix apps/trainlive -- -p 3337 > /tmp/trainlive-capacity.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3337 > /tmp/trainlive-capacity.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           for i in $(seq 1 60); do
@@ -500,7 +500,7 @@ jobs:
         timeout-minutes: 10
         run: |
           set -euo pipefail
-          npm run start --prefix apps/trainlive -- -p 3338 > /tmp/trainlive-600.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3338 > /tmp/trainlive-600.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           for i in $(seq 1 60); do
@@ -523,7 +523,7 @@ jobs:
         run: |
           set -euo pipefail
           ./tools/trainlive/node_modules/.bin/playwright install --with-deps chromium
-          npm run start --prefix apps/trainlive -- -p 3340 > /tmp/trainlive-browser-server.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3340 > /tmp/trainlive-browser-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; rm -f /tmp/trainlive-browser-staff-token' EXIT
           for i in $(seq 1 60); do
@@ -554,7 +554,7 @@ jobs:
         timeout-minutes: 20
         run: |
           set -euo pipefail
-          npm run start --prefix apps/trainlive -- -p 3342 > /tmp/trainlive-multiclass.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3342 > /tmp/trainlive-multiclass.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; rm -f /tmp/trainlive-multiclass-*.json' EXIT
           for i in $(seq 1 60); do
@@ -589,7 +589,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          npm run start --prefix apps/trainlive -- -p 3345 > /tmp/trainlive-enterprise.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3345 > /tmp/trainlive-enterprise.log 2>&1 &
           pid=$!
           token_file="$(mktemp)"
           trap 'kill "$pid" 2>/dev/null || true; rm -f "$token_file"' EXIT
@@ -612,7 +612,7 @@ jobs:
         run: |
           set -euo pipefail
           umask 077
-          npm run start --prefix apps/trainlive -- -p 3346 > /tmp/trainlive-full600.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3346 > /tmp/trainlive-full600.log 2>&1 &
           pid=$!
           fixture="$(mktemp)"
           trap 'kill "$pid" 2>/dev/null || true; rm -f "$fixture"' EXIT
