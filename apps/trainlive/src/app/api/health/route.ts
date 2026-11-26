@@ -44,6 +44,44 @@ export async function GET() {
                 AND to_regprocedure('trainlive.lock_live_class_for_response()') IS NOT NULL
                 AND to_regprocedure('trainlive.public_class_branding(text)') IS NOT NULL
                 AND to_regprocedure('trainlive.admin_update_class_branding(uuid,text,text)') IS NOT NULL
+                AND to_regprocedure('trainlive.executive_dashboard(uuid,date,date,uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.executive_dashboard(uuid,date,date,uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.tenant_profile(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.tenant_profile(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.has_enterprise_permission(uuid,text)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.has_enterprise_permission(uuid,text)'),'EXECUTE')
+                AND to_regprocedure('trainlive.enterprise_capabilities(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.enterprise_capabilities(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.enterprise_tna(uuid,integer)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.enterprise_tna(uuid,integer)'),'EXECUTE')
+                AND to_regprocedure('trainlive.enterprise_learning_overview(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.enterprise_learning_overview(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.enterprise_content_catalog(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.enterprise_content_catalog(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.live_session_monitor(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.live_session_monitor(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.assessment_overview(uuid,integer)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.assessment_overview(uuid,integer)'),'EXECUTE')
+                AND to_regprocedure('trainlive.gamification_overview(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.gamification_overview(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.attendance_overview(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.attendance_overview(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.worksheet_review_workspace(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.worksheet_review_workspace(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.save_worksheet_review(uuid,uuid,integer,integer,integer,text)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.save_worksheet_review(uuid,uuid,integer,integer,integer,text)'),'EXECUTE')
+                AND to_regprocedure('trainlive.completion_certificate_register(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.completion_certificate_register(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.request_completion_certificate(uuid,uuid,text)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.request_completion_certificate(uuid,uuid,text)'),'EXECUTE')
+                AND to_regprocedure('trainlive.transition_completion_certificate(uuid,uuid,text,text)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.transition_completion_certificate(uuid,uuid,text,text)'),'EXECUTE')
+                AND to_regprocedure('trainlive.training_evaluation_overview(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.training_evaluation_overview(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.enterprise_training_report(uuid,date,date,uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.enterprise_training_report(uuid,date,date,uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.enterprise_governance_overview(uuid,date,date)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.enterprise_governance_overview(uuid,date,date)'),'EXECUTE')
                 AND (NOT $1::boolean OR (
                   to_regprocedure('trainlive.lms_admin_catalog(uuid)') IS NOT NULL
                   AND to_regprocedure('trainlive.lms_learner_catalog(uuid)') IS NOT NULL
