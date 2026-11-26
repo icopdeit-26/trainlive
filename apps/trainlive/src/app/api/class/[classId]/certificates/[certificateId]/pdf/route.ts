@@ -4,6 +4,8 @@ import {transaction} from '@/lib/db';
 import {PDFDocument,StandardFonts,rgb} from 'pdf-lib';
 import QRCode from 'qrcode';
 import {z} from 'zod';
+import {readFile,stat} from 'node:fs/promises';
+import {createRequire} from 'node:module';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 type Certificate={number:string;name:string;title:string;issuedAt:string};
@@ -16,12 +18,25 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string;
  const c:Certificate=await transaction(s.kind==='staff'?{classId,staffId:s.staffId}:{classId,participantId:s.participantId},async db=>(await db.query('SELECT trainlive.certificate_document($1,$2) AS result',[classId,certificateId])).rows[0].result);
  const configured=process.env.TRAINLIVE_APP_ORIGIN;
  if(!configured)return NextResponse.json({error:'certificate origin not configured'},{status:503});
- const origin=new URL(configured);
+ let origin:URL;try{origin=new URL(configured)}catch{return NextResponse.json({error:'certificate origin not configured'},{status:503})}
  if(origin.protocol!=='https:'||origin.username||origin.password)return NextResponse.json({error:'certificate origin not configured'},{status:503});
  const url=new URL('/verify-certificate',origin.origin);url.searchParams.set('number',c.number);
- const pdf=await PDFDocument.create(),page=pdf.addPage([842,595]),regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+ const pdf=await PDFDocument.create(),page=pdf.addPage([842,595]);
+ let regular=await pdf.embedFont(StandardFonts.Helvetica),bold=await pdf.embedFont(StandardFonts.HelveticaBold);
+ const fontPath=process.env.TRAINLIVE_CERTIFICATE_FONT_PATH;
+ if(fontPath){
+  try{
+   const info=await stat(fontPath);if(!info.isFile()||info.size>20*1024*1024)throw Error('invalid font');
+   const require=createRequire(process.cwd()+'/package.json');
+   const fontkit=require('@pdf-lib/fontkit');
+   pdf.registerFontkit(fontkit.default??fontkit);
+   regular=await pdf.embedFont(await readFile(fontPath),{subset:true});bold=regular;
+   const supported=new Set(regular.getCharacterSet());
+   if([...c.name,...c.title].some(ch=>!supported.has(ch.codePointAt(0)!)))return NextResponse.json({error:'certificate font does not cover all characters'},{status:422});
+  }catch{return NextResponse.json({error:'certificate font configuration unavailable'},{status:503})}
+ }
  // Standard PDF fonts cannot encode every Unicode name. Fail safely rather than alter legal names.
- try{bold.encodeText(c.name);regular.encodeText(c.title)}catch{return NextResponse.json({error:'certificate requires a Unicode font template'},{status:422})}
+ try{bold.encodeText(c.name);bold.encodeText(c.title)}catch{return NextResponse.json({error:'certificate requires a Unicode font template'},{status:422})}
  const navy=rgb(.07,.16,.22),teal=rgb(.05,.44,.41);
  page.drawRectangle({x:25,y:25,width:792,height:545,borderWidth:2,borderColor:teal});
  function centered(t:string,y:number,size:number,font=regular){while(font.widthOfTextAtSize(t,size)>730&&size>12)size--;if(font.widthOfTextAtSize(t,size)>730)throw Error('certificate text too long');page.drawText(t,{x:(842-font.widthOfTextAtSize(t,size))/2,y,size,font,color:navy})}
