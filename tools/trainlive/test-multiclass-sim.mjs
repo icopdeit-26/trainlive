@@ -197,4 +197,8 @@ const profiles=[...endpoints].map(([endpoint,values])=>{const s=values.sort((a,b
 console.log('Endpoint latency profile (synthetic, no class IDs): '+JSON.stringify(profiles));
 console.log('SLA evidence: '+JSON.stringify({target_p95_ms:300,actual_p95_ms:pct(.95),met:pct(.95)<=300,scope:'all synthetic requests; hosted acceptance separate'}));
 if(failures.length){console.log('FAILURES ('+failures.length+'):');const uniq=[...new Set(failures)];uniq.slice(0,60).forEach(f=>console.log(' - '+f));process.exit(1);}
+// Functional CI and strict staging SLA are separate. Never hide a failed SLA.
+if(process.env.TRAINLIVE_ENFORCE_SLA==='true' && pct(.95)>300){
+ console.error('FAIL: mandatory API p95 SLA exceeds 300 ms');process.exit(1);
+}
 console.log('PASS: semua kelas berjalan paralel tanpa error, skor cocok, isolasi terjaga');

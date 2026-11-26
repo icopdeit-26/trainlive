@@ -1,5 +1,6 @@
 name: TrainLive integration
 on:
+  workflow_dispatch:
   push:
     paths:
       - "db/**"
