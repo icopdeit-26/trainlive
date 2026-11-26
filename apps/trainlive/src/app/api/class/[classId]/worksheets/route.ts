@@ -72,17 +72,15 @@ export async function POST(req:Request,{params}:{params:Promise<{classId:string}
   return NextResponse.json({error:'Periksa NIK, nomor rekening, dan data rahasia bank sebelum menyimpan.'},{status:400});
  try {
   return await transaction({classId:s.classId,participantId:s.participantId},async db=>{
-   const ws=(await db.query<Ws>(
-    'SELECT id,ws_key,payload,due_at FROM trainlive.class_worksheet WHERE class_id=$1 AND id=$2',
+   // One RLS-scoped statement retrieves the worksheet and its deadline context.
+   const ws=(await db.query<Ws & {due:boolean;max_target:string}>(
+    "SELECT w.id,w.ws_key,w.payload,w.due_at,now()<=w.due_at AS due,((c.start_at AT TIME ZONE c.timezone)::date+30)::text AS max_target FROM trainlive.class_worksheet w JOIN trainlive.class_session c ON c.id=w.class_id WHERE w.class_id=$1 AND w.id=$2",
     [s.classId,worksheetId])).rows[0];
    if(!ws)return NextResponse.json({error:'Worksheet tidak ditemukan di kelas Anda.'},{status:403});
    if(ws.ws_key==='LK2')return NextResponse.json({error:'LK2 dihasilkan otomatis.'},{status:403});
-   const time=(await db.query<{due:boolean;max_target:string}>(
-    "SELECT now() <= $1::timestamptz AS due,((start_at AT TIME ZONE timezone)::date+30)::text AS max_target FROM trainlive.class_session WHERE id=$2",
-    [ws.due_at,s.classId])).rows[0];
-   if(!time?.due)return NextResponse.json({error:'Batas pengumpulan sudah berlalu.'},{status:409});
+   if(!ws.due)return NextResponse.json({error:'Batas pengumpulan sudah berlalu.'},{status:409});
    if(submit){
-    const reason=checkData(ws,data,time.max_target);
+    const reason=checkData(ws,data,ws.max_target);
     if(reason)return NextResponse.json({error:reason},{status:400});
    }
    // INSERT DO NOTHING avoids the UPDATE RLS USING check on a locked row.
