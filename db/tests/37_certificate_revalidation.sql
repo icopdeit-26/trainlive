@@ -1,0 +1,48 @@
+BEGIN;
+DO $$
+DECLARE c uuid; other_class uuid; requester uuid; approver uuid; learner uuid; unqualified uuid; post_id uuid; cert uuid; result jsonb; original_answer jsonb;
+BEGIN
+ SELECT id INTO c FROM trainlive.class_session WHERE batch_no='A' LIMIT 1;
+ SELECT id INTO other_class FROM trainlive.class_session WHERE batch_no='B' LIMIT 1;
+ SELECT id INTO post_id FROM trainlive.class_item WHERE class_id=c AND item_key='POST';
+ IF c IS NULL OR other_class IS NULL OR post_id IS NULL THEN RAISE EXCEPTION 'fixtures missing'; END IF;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('ph47-requester@example.invalid','Certificate requester',true) RETURNING id INTO requester;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('ph47-approver@example.invalid','Certificate approver',true) RETURNING id INTO approver;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,requester,'facilitator'),(c,approver,'facilitator');
+ INSERT INTO trainlive.participant(class_id,display_name,unit,consent_at) VALUES(c,'M16 synthetic learner','CI',now()) RETURNING id INTO learner;
+ INSERT INTO trainlive.participant(class_id,display_name,unit,consent_at) VALUES(c,'M16 unqualified learner','CI',now()) RETURNING id INTO unqualified;
+ UPDATE trainlive.class_item SET state='closed' WHERE id=post_id;
+ UPDATE trainlive.class_session SET status='closed' WHERE id=c;
+ INSERT INTO trainlive.response(class_id,class_item_id,participant_id,answer_json)
+ SELECT c,i.id,learner,jsonb_build_object('answers',(SELECT jsonb_agg(q.value->>'correct' ORDER BY q.ordinality) FROM jsonb_array_elements(i.payload->'questions') WITH ORDINALITY q(value,ordinality))) FROM trainlive.class_item i WHERE i.id=post_id;
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',requester::text,true);
+ BEGIN PERFORM trainlive.request_completion_certificate(c,unqualified,'CI verified attendance record'); RAISE EXCEPTION 'missing score accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.request_completion_certificate(c,learner,'short'); RAISE EXCEPTION 'missing evidence accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ cert:=trainlive.request_completion_certificate(c,learner,'CI verified attendance record');
+ result:=trainlive.completion_certificate_register(c);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'certificates') x WHERE x->>'id'=cert::text AND x->>'status'='pending' AND x->>'number' IS NULL AND x->>'postScore'='100') THEN RAISE EXCEPTION 'pending register incorrect'; END IF;
+ BEGIN PERFORM trainlive.request_completion_certificate(c,learner,'CI verified attendance record'); RAISE EXCEPTION 'duplicate allowed'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ BEGIN PERFORM trainlive.transition_completion_certificate(c,cert,'issue',''); RAISE EXCEPTION 'self approval allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',approver::text,true);
+ EXECUTE 'RESET ROLE';
+ SELECT answer_json INTO original_answer FROM trainlive.response WHERE class_id=c AND class_item_id=post_id AND participant_id=learner;
+ UPDATE trainlive.response SET answer_json='{"answers":[]}' WHERE class_id=c AND class_item_id=post_id AND participant_id=learner;
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ BEGIN PERFORM trainlive.transition_completion_certificate(c,cert,'issue',''); RAISE EXCEPTION 'changed assessment accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ UPDATE trainlive.response SET answer_json=original_answer WHERE class_id=c AND class_item_id=post_id AND participant_id=learner;
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM trainlive.transition_completion_certificate(c,cert,'issue','');
+ result:=trainlive.completion_certificate_register(c);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'certificates') x WHERE x->>'id'=cert::text AND x->>'status'='issued' AND x->>'number' LIKE 'TL-%') THEN RAISE EXCEPTION 'issue failed'; END IF;
+ BEGIN PERFORM trainlive.completion_certificate_register(other_class); RAISE EXCEPTION 'cross class access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.transition_completion_certificate(c,cert,'revoke','short'); RAISE EXCEPTION 'revocation without reason'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ PERFORM trainlive.transition_completion_certificate(c,cert,'revoke','CI revocation reason');
+ PERFORM set_config('trainlive.staff_id','',true),set_config('trainlive.participant_id',learner::text,true);
+ BEGIN PERFORM trainlive.completion_certificate_register(c); RAISE EXCEPTION 'participant register access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ IF NOT EXISTS(SELECT 1 FROM trainlive.completion_certificate WHERE id=cert AND status='revoked' AND issued_by=approver AND revoked_by=approver) THEN RAISE EXCEPTION 'certificate lifecycle incorrect'; END IF;
+ IF (SELECT count(*) FROM trainlive.audit_log WHERE target=cert::text AND action IN ('certificate.request','certificate.issue','certificate.revoke'))<>3 THEN RAISE EXCEPTION 'audit missing'; END IF;
+END $$;
+ROLLBACK;
