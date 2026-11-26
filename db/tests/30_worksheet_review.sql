@@ -1,0 +1,35 @@
+BEGIN;
+DO $$
+DECLARE c uuid; other_class uuid; facilitator uuid; observer uuid; learner uuid; worksheet_id uuid; submission uuid; draft_submission uuid; draft_worksheet uuid; result jsonb; original jsonb:='{"ci":"original"}'::jsonb; score_value integer;
+BEGIN
+ SELECT id INTO c FROM trainlive.class_session WHERE batch_no='A' LIMIT 1;
+ SELECT id INTO other_class FROM trainlive.class_session WHERE batch_no='B' LIMIT 1;
+ SELECT id INTO worksheet_id FROM trainlive.class_worksheet WHERE class_id=c ORDER BY ws_key LIMIT 1;
+ SELECT id INTO draft_worksheet FROM trainlive.class_worksheet WHERE class_id=c AND id<>worksheet_id ORDER BY ws_key LIMIT 1;
+ IF c IS NULL OR other_class IS NULL OR worksheet_id IS NULL OR draft_worksheet IS NULL THEN RAISE EXCEPTION 'fixtures missing'; END IF;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m15-reviewer@example.invalid','Worksheet reviewer') RETURNING id INTO facilitator;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m15-observer@example.invalid','Worksheet observer') RETURNING id INTO observer;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,facilitator,'facilitator'),(c,observer,'observer');
+ INSERT INTO trainlive.participant(class_id,display_name,unit,consent_at) VALUES(c,'M15 synthetic learner','CI',now()) RETURNING id INTO learner;
+ INSERT INTO trainlive.worksheet_submission(class_id,class_worksheet_id,participant_id,data_json,status,submitted_at) VALUES(c,worksheet_id,learner,original,'submitted',now()) RETURNING id INTO submission;
+ INSERT INTO trainlive.worksheet_submission(class_id,class_worksheet_id,participant_id,data_json,status) VALUES(c,draft_worksheet,learner,'{}','draft') RETURNING id INTO draft_submission;
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',facilitator::text,true);
+ score_value:=trainlive.save_worksheet_review(c,submission,35,25,27,'CI feedback');
+ IF score_value<>87 THEN RAISE EXCEPTION 'incorrect rubric score'; END IF;
+ result:=trainlive.worksheet_review_workspace(c);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'submissions') x WHERE x->>'id'=submission::text AND x->'review'->>'score'='87' AND x->'data'=original) THEN RAISE EXCEPTION 'review missing or source changed'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(result->'submissions') x WHERE x->>'id'=draft_submission::text) THEN RAISE EXCEPTION 'draft submission exposed'; END IF;
+ BEGIN PERFORM trainlive.save_worksheet_review(c,draft_submission,20,20,20,''); RAISE EXCEPTION 'draft reviewed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.save_worksheet_review(c,submission,41,25,27,''); RAISE EXCEPTION 'invalid score accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.worksheet_review_workspace(other_class); RAISE EXCEPTION 'cross class access allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',observer::text,true);
+ BEGIN PERFORM trainlive.save_worksheet_review(c,submission,40,30,30,''); RAISE EXCEPTION 'observer reviewed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.worksheet_review_workspace(c); RAISE EXCEPTION 'observer read allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id','',true),set_config('trainlive.participant_id',learner::text,true);
+ BEGIN PERFORM trainlive.save_worksheet_review(c,submission,40,30,30,''); RAISE EXCEPTION 'participant reviewed own submission'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ IF NOT EXISTS(SELECT 1 FROM trainlive.audit_log WHERE actor_id=facilitator AND action='worksheet.review' AND target=submission::text) THEN RAISE EXCEPTION 'audit missing'; END IF;
+ IF (SELECT data_json FROM trainlive.worksheet_submission WHERE id=submission) IS DISTINCT FROM original THEN RAISE EXCEPTION 'submission modified'; END IF;
+END $$;
+ROLLBACK;
