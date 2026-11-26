@@ -168,6 +168,8 @@ jobs:
           node --experimental-strip-types apps/trainlive/tests/csv-import.mjs
           node --experimental-strip-types apps/trainlive/tests/ics-calendar.mjs
           node --experimental-strip-types apps/trainlive/tests/live-state.mjs
+          node --experimental-strip-types apps/trainlive/tests/pii-mask.mjs
+          node --experimental-strip-types apps/trainlive/tests/xlsx-export.mjs
           node --experimental-strip-types apps/trainlive/tests/repo-security-audit.mjs
           npm run build --prefix apps/trainlive
       - name: Admin login page is served without a class ID

@@ -126,10 +126,11 @@ assert.ok(restoreScript.includes('--network none'), 'restore-drill.sh must run i
 assert.ok(restoreScript.includes('elapsedSec='), 'restore-drill.sh must record elapsed RTO seconds');
 assert.ok(restoreScript.includes('*.age') && restoreScript.includes('*.gpg'), 'restore-drill.sh must support encrypted archives');
 
-// 8. Verify lockfile & remediated Zod v4 version (>= 4.6.7)
+// 8. Verify lockfile, remediated Zod v4 (>= 4.6.7), and removal of heavy vulnerable exceljs dependency
 const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'apps/trainlive/package.json'), 'utf8'));
 assert.ok(fs.existsSync(path.join(repoRoot, 'apps/trainlive/package-lock.json')), 'package-lock.json must be committed');
 assert.match(String(pkg.dependencies?.zod || ''), /^\^?4\./, 'zod must be on v4 to remediate GHSA-mrhx-c7xc-m3w5');
+assert.equal(pkg.dependencies?.exceljs, undefined, 'exceljs must stay removed in favor of zero-dependency OOXML xlsx-export.ts');
 
 // 9. Verify public & participant certificate pages include WCAG skip links and no-referrer privacy metadata
 const verifyPage = fs.readFileSync(path.join(repoRoot, 'apps/trainlive/src/app/verify-certificate/page.tsx'), 'utf8');
