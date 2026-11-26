@@ -18,6 +18,10 @@ BEGIN
  SELECT c,i.id,learner,jsonb_build_object('answers',(SELECT jsonb_agg(q.value->>'correct' ORDER BY q.ordinality) FROM jsonb_array_elements(i.payload->'questions') WITH ORDINALITY q(value,ordinality))) FROM trainlive.class_item i WHERE i.id=post_id;
  EXECUTE 'SET LOCAL ROLE trainlive_app';
  PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',maker::text,true),set_config('trainlive.participant_id','',true);
+ PERFORM trainlive.submit_attendance_approval(c,learner,'CI formal attendance evidence');
+ PERFORM set_config('trainlive.staff_id',checker::text,true);
+ PERFORM trainlive.decide_attendance_approval(c,learner,'approved','CI independent attendance confirmation');
+ PERFORM set_config('trainlive.staff_id',maker::text,true);
  cert:=trainlive.request_completion_certificate(c,learner,'PH49 verified attendance evidence');
  BEGIN PERFORM trainlive.certificate_document(c,cert); RAISE EXCEPTION 'pending PDF permitted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  EXECUTE 'RESET ROLE';
