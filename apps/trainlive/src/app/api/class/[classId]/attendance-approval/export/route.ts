@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { guardClass, privateError } from '@/lib/api';
 import { buildCsvDocument } from '@/lib/csv';
 import { transaction } from '@/lib/db';
+import { maskPersonName } from '@/lib/pii-mask';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -18,12 +19,14 @@ type ExportRow = {
   decisionNote: string;
 };
 
-export async function GET(_req: Request, { params }: { params: Promise<{ classId: string }> }) {
+export async function GET(req: Request, { params }: { params: Promise<{ classId: string }> }) {
   const { classId } = await params;
   const auth = await guardClass(classId, 'staff');
   if (auth.response) return auth.response;
   const s = auth.session;
   if (s?.kind !== 'staff') return NextResponse.json({ error: 'forbidden' }, { status: 403 });
+
+  const maskPii = new URL(req.url).searchParams.get('maskPii') === 'true';
 
   try {
     const result = await transaction({ classId, staffId: s.staffId }, async db =>
@@ -40,7 +43,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ classId
     const csv = buildCsvDocument(
       ['Peserta', 'Unit Kerja', 'Status Kehadiran Formal', 'Bukti Kehadiran', 'Diajukan Oleh', 'Waktu Pengajuan', 'Diputuskan Oleh', 'Waktu Keputusan', 'Catatan Keputusan'],
       result.rows.map(r => [
-        r.participantName,
+        maskPii ? maskPersonName(r.participantName) : r.participantName,
         r.unit,
         r.status,
         r.evidence,
@@ -53,10 +56,11 @@ export async function GET(_req: Request, { params }: { params: Promise<{ classId
     );
 
     const safeSlug = result.classId.slice(0, 8);
+    const suffix = maskPii ? '-masked' : '';
     return new NextResponse(csv, {
       headers: {
         'Content-Type': 'text/csv; charset=utf-8',
-        'Content-Disposition': `attachment; filename="trainlive-attendance-${safeSlug}.csv"`,
+        'Content-Disposition': `attachment; filename="trainlive-attendance-${safeSlug}${suffix}.csv"`,
         'Cache-Control': 'private, no-store',
         'X-Content-Type-Options': 'nosniff'
       }

@@ -108,12 +108,20 @@ export default function AttendanceApproval() {
       showEnterpriseNav={false}
       actions={
         m && (
-          <a
-            href={`${endpoint}/export`}
-            className="inline-flex min-h-[42px] items-center rounded-xl bg-[#0e8c7a] px-4 py-2 text-xs font-extrabold text-white no-underline shadow hover:brightness-110"
-          >
-            Export CSV Kehadiran (Teraudit)
-          </a>
+          <div className="flex flex-wrap gap-2">
+            <a
+              href={`${endpoint}/export`}
+              className="inline-flex min-h-[42px] items-center rounded-xl bg-[#0e8c7a] px-4 py-2 text-xs font-extrabold text-white no-underline shadow hover:brightness-110"
+            >
+              Export CSV Kehadiran (Teraudit)
+            </a>
+            <a
+              href={`${endpoint}/export?maskPii=true`}
+              className="inline-flex min-h-[42px] items-center rounded-xl border border-white/25 bg-white/10 px-4 py-2 text-xs font-bold text-white no-underline hover:bg-white/20"
+            >
+              Export CSV (Samarkan PII)
+            </a>
+          </div>
         )
       }
     >

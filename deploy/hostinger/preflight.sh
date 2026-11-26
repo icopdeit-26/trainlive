@@ -66,6 +66,36 @@ if [[ -n "$pool_max" ]]; then
  [[ "$pool_max" =~ ^[0-9]+$ ]] && (( pool_max >= 1 && pool_max <= 50 )) ||
   die "TRAINLIVE_DB_POOL_MAX must be an integer between 1 and 50"
 fi
+lms_enabled="$(read_var NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED)"
+if [[ -n "$lms_enabled" && "$lms_enabled" != "false" && "$lms_enabled" != "true" ]]; then
+ die "NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED must be false or true"
+fi
+if [[ "$lms_enabled" == "true" ]]; then
+ note "WARNING: NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED=true requires separate PH21 LMS release approval"
+fi
+backup_days="$(read_var TRAINLIVE_BACKUP_RETENTION_DAYS)"
+if [[ -n "$backup_days" ]]; then
+ [[ "$backup_days" =~ ^[0-9]+$ ]] && (( backup_days >= 1 )) ||
+  die "TRAINLIVE_BACKUP_RETENTION_DAYS must be a positive integer"
+fi
+enc_mode="$(read_var TRAINLIVE_BACKUP_ENCRYPTION)"
+enc_mode="${enc_mode:-none}"
+case "$enc_mode" in
+ none|age|gpg) ;;
+ *) die "TRAINLIVE_BACKUP_ENCRYPTION must be none, age or gpg" ;;
+esac
+age_rec="$(read_var TRAINLIVE_BACKUP_AGE_RECIPIENT)"
+gpg_rec="$(read_var TRAINLIVE_BACKUP_GPG_RECIPIENT)"
+offsite_tgt="$(read_var TRAINLIVE_BACKUP_OFFSITE_TARGET)"
+if [[ -n "$offsite_tgt" && "$enc_mode" == "none" ]]; then
+ die "Refusing offsite backup configuration without encryption (set TRAINLIVE_BACKUP_ENCRYPTION=age or gpg)"
+fi
+if [[ "$enc_mode" == "age" && -z "$age_rec" ]]; then
+ die "TRAINLIVE_BACKUP_AGE_RECIPIENT is required when TRAINLIVE_BACKUP_ENCRYPTION=age"
+fi
+if [[ "$enc_mode" == "gpg" && -z "$gpg_rec" ]]; then
+ die "TRAINLIVE_BACKUP_GPG_RECIPIENT is required when TRAINLIVE_BACKUP_ENCRYPTION=gpg"
+fi
 (
  cd "$repo_root"
  docker compose --env-file "$env_file" -f "$script_dir/compose.yaml" config --quiet >/dev/null

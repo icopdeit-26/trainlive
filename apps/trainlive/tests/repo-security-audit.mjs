@@ -142,6 +142,28 @@ const landingPage = fs.readFileSync(path.join(repoRoot, 'apps/trainlive/src/app/
 assert.ok(landingPage.includes('sr-only focus:not-sr-only'), 'landing page must include WCAG skip link');
 assert.ok(landingPage.includes('/verify-certificate'), 'landing page must link to public certificate verification');
 
+// 10. Verify enterprise documentation & UAT register completeness plus Hostinger preflight/smoke guards
+const requiredDocs = [
+  'docs/audit/MASTER-BACKLOG-REGISTER.md',
+  'docs/architecture/ENTERPRISE-ARCHITECTURE.md',
+  'docs/testing/MASTER-UAT-MATRIX.md',
+  'docs/ENTERPRISE-RELEASE-GATE.md',
+  'docs/operations/HOSTINGER-CUTOVER-DR-RUNBOOK.md'
+];
+for (const docRel of requiredDocs) {
+  assert.ok(fs.existsSync(path.join(repoRoot, docRel)), `missing required enterprise doc: ${docRel}`);
+}
+const uatMatrix = fs.readFileSync(path.join(repoRoot, 'docs/testing/MASTER-UAT-MATRIX.md'), 'utf8');
+const uatCount = (uatMatrix.match(/^\| UAT-/gm) || []).length;
+assert.ok(uatCount >= 450, `expected >= 450 UAT scenarios, found ${uatCount}`);
+
+const preflightScript = fs.readFileSync(path.join(repoRoot, 'deploy/hostinger/preflight.sh'), 'utf8');
+assert.ok(preflightScript.includes('TRAINLIVE_BACKUP_ENCRYPTION'), 'preflight.sh must validate backup encryption settings');
+
+const smokeScript = fs.readFileSync(path.join(repoRoot, 'deploy/hostinger/smoke.sh'), 'utf8');
+assert.ok(smokeScript.includes('/verify-certificate'), 'smoke.sh must probe /verify-certificate');
+assert.ok(smokeScript.includes('lms_code') && smokeScript.includes('404'), 'smoke.sh must verify default-OFF LMS 404');
+
 console.log(
-  `PASS: repository security audit (${migrationFiles.length} migrations, ${sqlTests.length} SQL tests, RLS & search_path pinned, 27/27 EnterpriseShell workspaces, Hostinger encryption guard, Zod v4, WCAG skip links)`
+  `PASS: repository security audit (${migrationFiles.length} migrations, ${sqlTests.length} SQL tests, RLS & search_path pinned, 27/27 EnterpriseShell workspaces, ${uatCount} UAT scenarios, Hostinger encryption/smoke guards, Zod v4, WCAG skip links)`
 );
