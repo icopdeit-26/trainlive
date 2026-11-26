@@ -1,0 +1,2 @@
+# M11 Class Flow enterprise browser acceptance
+Baseline 2820b0f CI 45868988914/45868979725 PASS; distributed 30/30, max 16ms; 600-user API p95 1787ms, SLA unmet. Candidate reads canonical server state after save, verifies order/timer/visibility, and extends existing M01-M05 browser suite to M11. Scheduled synthetic fixture, persisted reload and restore, cross-class negative check. No schema migration or security relaxation. Exact candidate CI pending. Full 470 UAT and Hostinger staging outstanding. LMS OFF; no merge/deploy.

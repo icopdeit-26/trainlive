@@ -43,4 +43,29 @@ try {
  const restored=await api('tenant',{method:'PUT',body:JSON.stringify({name:original.name,primaryColor:original.brand?.primaryColor||'#137F74',tagline:original.brand?.tagline||''})});
  assert.equal(restored.status,200);
  console.log('PASS M01-M05 browser core flows, persisted writes, cross-class and CSRF rejection');
+ // M11: browser actions must persist order, timer and visibility in PostgreSQL.
+ const baselineResponse=await api('flow');assert.equal(baselineResponse.status,200);
+ const baseline=await baselineResponse.json();assert.equal(baseline.status,'scheduled');assert.ok(baseline.items.length>=2);
+ await open('flow','Class Flow Builder','Simpan Konfigurasi Alur Kelas');
+ const cards=page.getByTestId('flow-item');
+ const first=cards.first();
+ const newTimer=baseline.items[0].timer===120?121:120;
+ await first.getByRole('spinbutton').fill(String(newTimer));
+ await first.getByRole('checkbox').setChecked(!baseline.items[0].hidden);
+ await first.getByRole('button',{name:'↓ Turun',exact:true}).click();
+ await page.getByRole('button',{name:'Simpan Konfigurasi Alur Kelas',exact:true}).click();
+ await page.getByText('Konfigurasi alur aktivitas kelas tersimpan.',{exact:true}).waitFor();
+ const saved=await (await api('flow')).json();
+ assert.equal(saved.items[0].id,baseline.items[1].id);
+ assert.equal(saved.items[1].id,baseline.items[0].id);
+ assert.equal(saved.items[1].timer,newTimer);
+ assert.equal(saved.items[1].hidden,!baseline.items[0].hidden);
+ await page.reload();
+ await page.getByTestId('flow-item').nth(1).getByRole('spinbutton').waitFor();
+ assert.equal(await page.getByTestId('flow-item').nth(1).getByRole('spinbutton').inputValue(),String(newTimer));
+ const restore=await api('flow',{method:'PUT',body:JSON.stringify({items:baseline.items.map(({id,timer,hidden})=>({id,timer,hidden}))})});
+ assert.equal(restore.status,200);
+ assert.equal((await fetch(base+'/api/class/'+other+'/flow',{headers:{authorization:'Bearer '+token}})).status,403);
+ console.log('PASS M11 Class Flow: browser reorder, timer, hide, save, persisted reload, restoration and cross-class rejection');
+
 } finally {await browser.close();}

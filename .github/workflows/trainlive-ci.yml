@@ -630,7 +630,7 @@ jobs:
           node tools/trainlive/create-class.mjs "$d" ENTERPRISE-UAT > /tmp/trainlive-enterprise-class.json
           id="$(jq -r .class_id /tmp/trainlive-enterprise-class.json)"
           other="$(jq -r .class_id /tmp/trainlive-class-b.json)"
-          node tools/trainlive/provision-facilitator.mjs "$id" enterprise-uat@example.invalid | tail -n 1 > "$token_file"
+          node tools/trainlive/provision-facilitator.mjs "$id" enterprise-uat@example.invalid "Enterprise UAT" --leave-scheduled | tail -n 1 > "$token_file"
           node tools/trainlive/promote-admin.mjs "$id" enterprise-uat@example.invalid APPROVE-TRAINLIVE-SUPER-ADMIN
           node tools/trainlive/test-enterprise-b01-b04.mjs http://localhost:3345 "$id" "$other" "$token_file"
 

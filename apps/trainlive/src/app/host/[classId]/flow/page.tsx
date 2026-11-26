@@ -64,6 +64,16 @@ export default function ClassFlow() {
         body: JSON.stringify({ items: data.items.map(({ id: itemId, timer, hidden }) => ({ id: itemId, timer, hidden })) })
       });
       if (!r.ok) throw Error('Gagal menyimpan. Pastikan kelas belum dimulai dan parameter valid.');
+      // Read back canonical server state after a successful write.
+      const saved = await fetch(endpoint, { cache: 'no-store' });
+      if (!saved.ok) throw Error('Perubahan diterima server, tetapi verifikasi ulang gagal. Muat ulang sebelum menyimpan lagi.');
+      const canonical: Data = await saved.json();
+      setData(canonical);
+      const expected = data.items.map(({id,timer,hidden}) => ({id,timer,hidden}));
+      const actual = canonical.items.map(({id,timer,hidden}) => ({id,timer,hidden}));
+      if (JSON.stringify(expected) !== JSON.stringify(actual)) {
+        throw Error('Konfigurasi server berbeda dari perubahan Anda. Data aktual dimuat ulang; periksa sebelum menyimpan kembali.');
+      }
       setNotice('Konfigurasi alur aktivitas kelas tersimpan.');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Gagal menyimpan');
@@ -100,10 +110,10 @@ export default function ClassFlow() {
 
           <div className="space-y-3">
             {data.items.map((item, i) => (
-              <section key={item.id} className="workspace-card grid gap-3 p-4 sm:grid-cols-3">
+              <section key={item.id} data-testid="flow-item" className="workspace-card grid gap-3 p-4 sm:grid-cols-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-xs font-extrabold text-[#0b796f]">#{i + 1}</span>
+                    <span aria-label="Urutan aktivitas" className="font-mono text-xs font-extrabold text-[#0b796f]">#{i + 1}</span>
                     <StatusBadge status={item.hidden ? 'closed' : 'active'} label={item.hidden ? 'Tersembunyi' : 'Aktif'} />
                   </div>
                   <strong className="mt-1 block text-sm text-[#0c253b]">{item.title}</strong>
