@@ -578,6 +578,36 @@ jobs:
           node tools/trainlive/provision-facilitator.mjs "$class_id" distributed-sse@example.invalid | tail -n 1 > "$token_file"
           node tools/trainlive/test-distributed-sse.mjs http://localhost:3356 http://localhost:3357 "$class_id" "$join_code" "$token_file"
 
+      - name: Distributed SSE three-class 90-subscriber acceptance
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          umask 077
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3358 > /tmp/trainlive-sse-multi-a.log 2>&1 &
+          a=$!
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3359 > /tmp/trainlive-sse-multi-b.log 2>&1 &
+          b=$!
+          fixture="$(mktemp)"
+          trap 'kill "$a" "$b" 2>/dev/null || true; rm -f "$fixture" "$fixture.json"' EXIT
+          for port in 3358 3359; do
+            for i in $(seq 1 60); do
+              if curl -fsS http://localhost:$port/api/health >/dev/null; then break; fi
+              sleep 1
+            done
+            curl -fsS http://localhost:$port/api/health | jq -e '.ready==true'
+          done
+          d="$(TZ=Asia/Makassar date +%F)"
+          for n in $(seq 1 3); do
+            c="$(TRAINLIVE_CLASS_CAPACITY=30 node tools/trainlive/create-class.mjs "$d" "SSE-MULTI-$n")"
+            id="$(jq -r '.class_id' <<<"$c")"
+            code="$(jq -r '.join_code' <<<"$c")"
+            tok="$(node tools/trainlive/provision-facilitator.mjs "$id" "sse-multi-$n@example.invalid" | tail -n 1)"
+            jq -nc --arg i "$id" --arg c "$code" --arg t "$tok" '{class_id:$i,join_code:$c,staff_token:$t}' >> "$fixture"
+          done
+          jq -s . "$fixture" > "$fixture.json"
+          node tools/trainlive/test-distributed-multiclass.mjs http://localhost:3358 http://localhost:3359 "$fixture.json"
+
       - name: 3 parallel classes x 30+ participants — full session API simulation and browser UAT
         shell: bash
         timeout-minutes: 20

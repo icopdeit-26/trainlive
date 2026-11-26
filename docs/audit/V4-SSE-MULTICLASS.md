@@ -1,0 +1,2 @@
+# Multi-class distributed SSE acceptance
+Adds a 3-class / 90 independent session CI test, with simultaneous open streams, single-class negative event isolation window, concurrent remaining class publication, p95/max evidence and optional strict SLA. Harness accepts 20 classes / 600 sessions but only 90 configured in CI; 600 not tested. Synthetic localhost only, no real data. Prior CI candidate d25d7d6 failed before recorded steps; exact new SHA unverified. No merge/deploy; LMS OFF.
