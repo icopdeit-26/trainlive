@@ -6,9 +6,16 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd -- "$script_dir/../.." && pwd)"
 env_file="${TRAINLIVE_HOSTINGER_ENV:-$script_dir/hostinger.env}"
 check_dns=false
-if [[ "${1:-}" == "--check-dns" ]]; then check_dns=true
-elif [[ $# -ne 0 ]]; then echo "Usage: bash deploy/hostinger/preflight.sh [--check-dns]" >&2; exit 2
-fi
+release_check=false
+staging_check=false
+for arg in "$@"; do
+ case "$arg" in
+  --check-dns) check_dns=true ;;
+  --release-check) release_check=true; check_dns=true ;;
+  --staging-check) staging_check=true; release_check=true; check_dns=true ;;
+  *) echo "Usage: bash deploy/hostinger/preflight.sh [--check-dns] [--release-check|--staging-check]" >&2; exit 2 ;;
+ esac
+done
 
 die() { printf 'NO-GO: %s\n' "$1" >&2; exit 1; }
 note() { printf 'CHECK: %s\n' "$1"; }
@@ -95,6 +102,14 @@ if [[ "$enc_mode" == "age" && -z "$age_rec" ]]; then
 fi
 if [[ "$enc_mode" == "gpg" && -z "$gpg_rec" ]]; then
  die "TRAINLIVE_BACKUP_GPG_RECIPIENT is required when TRAINLIVE_BACKUP_ENCRYPTION=gpg"
+fi
+if [[ "$release_check" == true ]]; then
+ [[ "$lms_enabled" == "false" ]] || die "Release requires explicit LMS=false"
+ [[ "$enc_mode" != "none" && -n "$offsite_tgt" ]] || die "Release requires encrypted offsite backup configuration"
+ [[ -n "$(read_var TRAINLIVE_EXPECTED_VPS_IPV4)" ]] || die "Release requires approved VPS IPv4"
+fi
+if [[ "$staging_check" == true ]]; then
+ [[ "$domain" == "staging-trainlive.rtiinstitute.id" ]] || die "Staging hostname must be staging-trainlive.rtiinstitute.id"
 fi
 proxy_mode="$(read_var TRAINLIVE_HOSTINGER_PROXY_MODE)"
 proxy_mode="${proxy_mode:-bundled}"
