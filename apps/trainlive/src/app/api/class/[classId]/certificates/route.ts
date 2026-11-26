@@ -19,8 +19,10 @@ export async function GET(_req:Request,{params}:Context){
  try{const result=await transaction({classId,staffId},async db=>{
  const register=(await db.query('SELECT trainlive.completion_certificate_register($1) AS result',[classId])).rows[0].result;
  const canApprove=(await db.query('SELECT trainlive.can_create_class() AS allowed')).rows[0].allowed;
- const participants=(await db.query('SELECT id,display_name AS name FROM trainlive.participant WHERE class_id=$1 ORDER BY display_name,id',[classId])).rows;
- return {...register,canApprove,participants};
+ const attendance=(await db.query('SELECT trainlive.attendance_approval_register($1) AS result',[classId])).rows[0].result;
+ const participants=(await db.query('SELECT p.id,p.display_name AS name FROM trainlive.participant p WHERE p.class_id=$1 ORDER BY p.display_name,p.id',[classId])).rows;
+ const eligible=new Set((attendance.participants as {id:string;status:string}[]).filter(p=>p.status==='approved').map(p=>p.id));
+ return {...register,canApprove,participants:participants.filter(p=>eligible.has(p.id))};
  });return NextResponse.json(result,{headers})}catch(e){return privateError(e)}
 }
 export async function POST(req:Request,{params}:Context){
