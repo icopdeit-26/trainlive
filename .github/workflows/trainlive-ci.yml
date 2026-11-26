@@ -61,8 +61,8 @@ jobs:
           export LC_ALL=C
           shopt -s nullglob
           migrations=(db/migrations/[0-9][0-9][0-9]_*.sql)
-          test "${#migrations[@]}" -ge 52
-          for n in $(seq -w 001 052); do
+          test "${#migrations[@]}" -ge 53
+          for n in $(seq -w 001 053); do
             matches=(db/migrations/"${n}"_*.sql)
             test "${#matches[@]}" -eq 1 || { echo "Missing or duplicate migration: $n"; exit 1; }
           done
@@ -132,8 +132,8 @@ jobs:
               count=$((count+1))
             fi
           done
-          test "$count" -ge 28
-          for n in $(seq -w 14 41); do
+          test "$count" -ge 29
+          for n in $(seq -w 14 42); do
             matches=(db/tests/"${n}"_*.sql)
             test "${#matches[@]}" -eq 1 || { echo "Missing or duplicate security test: $n"; exit 1; }
           done
