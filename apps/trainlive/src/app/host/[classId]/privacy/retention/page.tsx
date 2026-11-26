@@ -1,6 +1,8 @@
 'use client';
+
 import { useParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
+import { AlertBanner, EmptyState, EnterpriseShell, KpiCard, LoadingState, StatusBadge } from '@/components/EnterpriseShell';
 
 type Version = {
   id: string;
@@ -122,29 +124,24 @@ export default function RetentionRegister() {
   }
 
   return (
-    <main className="mx-auto max-w-7xl space-y-5 p-6">
-      <a href={'/host/' + encodeURIComponent(classId) + '/privacy'} className="text-teal-800 underline">
-        Kembali ke Privacy Control Center
-      </a>
-      <h1 className="text-3xl font-bold">Retention Policy Register</h1>
-      <p>Persetujuan independen (maker-checker), pembandingan versi, dan filter server-side global. Tidak ada penghapusan otomatis.</p>
-      {error && <p role="alert" className="rounded bg-rose-50 p-3 text-rose-900">{error}</p>}
-      {notice && <p role="status" className="rounded bg-teal-50 p-3 text-teal-900">{notice}</p>}
+    <EnterpriseShell
+      classId={classId}
+      eyebrow="M19 / Retention Governance"
+      title="Retention Policy Register"
+      subtitle="Persetujuan independen (maker-checker), pembandingan versi terhadap kebijakan aktif, dan filter server-side global. Tidak ada penghapusan otomatis."
+      backHref={`/host/${encodeURIComponent(classId)}/privacy`}
+      backLabel="Kembali ke Privacy Center"
+    >
+      <AlertBanner kind="error" message={error} />
+      <AlertBanner kind="success" message={notice} />
 
       {m && (
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[
-            ['Approved (Aktif)', m.statusCounts.approved],
-            ['Pending (Usulan)', m.statusCounts.pending],
-            ['Rejected', m.statusCounts.rejected],
-            ['Superseded', m.statusCounts.superseded]
-          ].map(([label, count]) => (
-            <article key={String(label)} className="rounded-xl border bg-white p-4">
-              <p className="text-sm text-slate-600">{label}</p>
-              <strong className="text-2xl">{count}</strong>
-            </article>
-          ))}
-        </div>
+        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <KpiCard label="Approved (Aktif)" value={m.statusCounts.approved} tone="teal" />
+          <KpiCard label="Pending (Usulan)" value={m.statusCounts.pending} tone="amber" />
+          <KpiCard label="Rejected" value={m.statusCounts.rejected} tone="rose" />
+          <KpiCard label="Superseded" value={m.statusCounts.superseded} />
+        </section>
       )}
 
       <form
@@ -153,152 +150,113 @@ export default function RetentionRegister() {
           setPage(1);
           setSearchQuery(searchInput.trim());
         }}
-        className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-5"
+        className="workspace-card grid gap-3 p-4 sm:grid-cols-5"
       >
-        <label className="text-sm">
+        <label className="text-sm font-semibold">
           Status (Global)
-          <select
-            value={statusFilter}
-            onChange={e => {
-              setStatusFilter(e.target.value);
-              setPage(1);
-            }}
-            className="mt-1 block w-full rounded border p-2"
-          >
+          <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }} className="field-input mt-1">
             {STATUSES.map(s => (
               <option key={s} value={s}>{s}</option>
             ))}
           </select>
         </label>
-        <label className="text-sm">
+        <label className="text-sm font-semibold">
           Kategori
-          <select
-            value={categoryFilter}
-            onChange={e => {
-              setCategoryFilter(e.target.value);
-              setPage(1);
-            }}
-            className="mt-1 block w-full rounded border p-2"
-          >
+          <select value={categoryFilter} onChange={e => { setCategoryFilter(e.target.value); setPage(1); }} className="field-input mt-1">
             {CATEGORIES.map(c => (
               <option key={c} value={c}>{c}</option>
             ))}
           </select>
         </label>
-        <label className="text-sm">
+        <label className="text-sm font-semibold">
           Urutkan
-          <select
-            value={sort}
-            onChange={e => {
-              setSort(e.target.value);
-              setPage(1);
-            }}
-            className="mt-1 block w-full rounded border p-2"
-          >
+          <select value={sort} onChange={e => { setSort(e.target.value); setPage(1); }} className="field-input mt-1">
             {SORTS.map(([val, lbl]) => (
               <option key={val} value={val}>{lbl}</option>
             ))}
           </select>
         </label>
-        <label className="text-sm sm:col-span-2">
+        <label className="text-sm font-semibold sm:col-span-2">
           Cari justifikasi / catatan
           <div className="mt-1 flex gap-2">
-            <input
-              maxLength={120}
-              value={searchInput}
-              onChange={e => setSearchInput(e.target.value)}
-              placeholder="Kata kunci..."
-              className="block w-full rounded border p-2"
-            />
-            <button type="submit" disabled={busy} className="rounded bg-teal-800 px-3 py-2 text-sm text-white">
+            <input maxLength={120} value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Kata kunci..." className="field-input" />
+            <button type="submit" disabled={busy} className="rounded-xl bg-[#0b796f] px-4 py-2 text-xs font-extrabold text-white">
               Cari
             </button>
           </div>
         </label>
       </form>
 
-      {!m && !error && <p role="status">Memuat register...</p>}
+      {!m && !error && <LoadingState label="Memuat register retensi..." />}
+
       {m && (
         <>
-          <div className="overflow-x-auto rounded-xl border bg-white">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="bg-slate-50">
-                  <th className="p-3">Kategori</th>
-                  <th className="p-3">Versi</th>
-                  <th className="p-3">Hari</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {m.versions.length === 0 && (
+          <section className="workspace-card overflow-x-auto p-5">
+            {m.versions.length === 0 ? (
+              <EmptyState title="Tidak ada record yang cocok dengan filter" />
+            ) : (
+              <table className="workspace-table w-full text-left text-sm">
+                <thead>
                   <tr>
-                    <td colSpan={5} className="p-4 text-center text-slate-500">
-                      Tidak ada record yang cocok dengan filter.
-                    </td>
+                    <th>Kategori</th>
+                    <th>Versi</th>
+                    <th>Hari</th>
+                    <th>Status</th>
+                    <th>Aksi</th>
                   </tr>
-                )}
-                {m.versions.map(v => (
-                  <tr key={v.id} className="border-t">
-                    <td className="p-3">{v.category}</td>
-                    <td className="p-3">v{v.version}</td>
-                    <td className="p-3">{v.retentionDays}</td>
-                    <td className="p-3">{v.status}</td>
-                    <td className="p-3">
-                      <button
-                        disabled={busy}
-                        onClick={() => {
-                          setSelected(v.id);
-                          setNote('');
-                        }}
-                        className="text-teal-800 underline"
-                      >
-                        Detail &amp; Bandingkan
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {m.versions.map(v => (
+                    <tr key={v.id}>
+                      <td className="font-bold">{v.category}</td>
+                      <td className="font-mono">v{v.version}</td>
+                      <td className="tabular-nums">{v.retentionDays}</td>
+                      <td><StatusBadge status={v.status} /></td>
+                      <td>
+                        <button disabled={busy} onClick={() => { setSelected(v.id); setNote(''); }} className="text-xs font-extrabold text-teal-800 underline">
+                          Detail &amp; Bandingkan
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
 
-          <div className="flex flex-wrap items-center gap-3">
-            <button disabled={busy || page <= 1} onClick={() => setPage(p => p - 1)} className="rounded border px-3 py-2">
+          <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+            <button disabled={busy || page <= 1} onClick={() => setPage(p => p - 1)} className="rounded-xl border border-[#cadce1] bg-white px-4 py-2">
               Sebelumnya
             </button>
             <span>
               Halaman {m.page} dari {Math.max(1, Math.ceil(m.total / m.pageSize))} · {m.total} record
             </span>
-            <button
-              disabled={busy || page * m.pageSize >= m.total}
-              onClick={() => setPage(p => p + 1)}
-              className="rounded border px-3 py-2"
-            >
+            <button disabled={busy || page * m.pageSize >= m.total} onClick={() => setPage(p => p + 1)} className="rounded-xl border border-[#cadce1] bg-white px-4 py-2">
               Berikutnya
             </button>
           </div>
 
           {current && (
-            <section className="space-y-4 rounded-xl border bg-white p-5">
-              <h2 className="text-xl font-bold">
-                {current.category} — v{current.version} ({current.status})
-              </h2>
+            <section className="workspace-card space-y-4 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-xl font-extrabold">{current.category} — v{current.version}</h2>
+                <StatusBadge status={current.status} />
+              </div>
               <div className="grid gap-4 md:grid-cols-2">
-                <div className="rounded-lg border p-4">
-                  <h3 className="text-sm font-bold uppercase text-slate-600">Versi Dipilih (v{current.version} · {current.status})</h3>
-                  <p className="mt-1 text-lg font-bold">{current.retentionDays} hari</p>
+                <div className="rounded-xl border border-[#dce9ec] bg-white p-4">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-500">Versi Dipilih (v{current.version} · {current.status})</h3>
+                  <p className="mt-1 text-lg font-black">{current.retentionDays} hari</p>
                   <p className="mt-2 whitespace-pre-wrap break-words text-sm">{current.justification}</p>
-                  {current.decisionNote && <p className="mt-2 text-sm text-slate-700">Catatan keputusan: {current.decisionNote}</p>}
+                  {current.decisionNote && <p className="mt-2 text-xs text-slate-600"><strong>Catatan keputusan:</strong> {current.decisionNote}</p>}
                 </div>
-                <div className="rounded-lg border bg-slate-50 p-4">
-                  <h3 className="text-sm font-bold uppercase text-slate-600">Kebijakan Approved Aktif Saat Ini</h3>
+                <div className="rounded-xl border border-[#cde5e0] bg-[#f4fbf9] p-4">
+                  <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#0b796f]">Kebijakan Approved Aktif Saat Ini</h3>
                   {activeApproved ? (
                     <>
-                      <p className="mt-1 text-lg font-bold">
+                      <p className="mt-1 text-lg font-black">
                         v{activeApproved.version} · {activeApproved.retentionDays} hari
                         {current.id !== activeApproved.id && (
-                          <span className="ml-2 text-sm font-semibold text-teal-800">
+                          <span className="ml-2 text-sm font-bold text-[#0b796f]">
                             (Selisih: {current.retentionDays - activeApproved.retentionDays >= 0 ? '+' : ''}
                             {current.retentionDays - activeApproved.retentionDays} hari)
                           </span>
@@ -312,40 +270,29 @@ export default function RetentionRegister() {
                 </div>
               </div>
 
-              {current.status === 'pending' && current.ownProposal && <p>Menunggu pemeriksa independen.</p>}
+              {current.status === 'pending' && current.ownProposal && (
+                <p className="text-sm font-medium text-amber-800">Menunggu pemeriksa independen.</p>
+              )}
               {m.canApprove && current.status === 'pending' && !current.ownProposal && (
-                <>
-                  <label className="block text-sm font-medium">
+                <div className="space-y-3 rounded-xl border border-[#dce9ec] bg-[#f8fbfb] p-4">
+                  <label className="block text-sm font-bold">
                     Catatan keputusan independen (min 10 karakter)
-                    <textarea
-                      maxLength={1000}
-                      value={note}
-                      onChange={e => setNote(e.target.value)}
-                      className="mt-1 block w-full rounded border p-2"
-                    />
+                    <textarea maxLength={1000} value={note} onChange={e => setNote(e.target.value)} className="field-input field-area mt-1" />
                   </label>
                   <div className="flex gap-2">
-                    <button
-                      disabled={busy || note.trim().length < 10}
-                      onClick={() => void decide('approved')}
-                      className="rounded bg-teal-800 px-4 py-2 text-white disabled:opacity-50"
-                    >
+                    <button disabled={busy || note.trim().length < 10} onClick={() => void decide('approved')} className="rounded-xl bg-[#0b796f] px-4 py-2 text-sm font-extrabold text-white">
                       Setujui
                     </button>
-                    <button
-                      disabled={busy || note.trim().length < 10}
-                      onClick={() => void decide('rejected')}
-                      className="rounded border px-4 py-2 disabled:opacity-50"
-                    >
+                    <button disabled={busy || note.trim().length < 10} onClick={() => void decide('rejected')} className="rounded-xl border border-rose-300 bg-rose-50 px-4 py-2 text-sm font-bold text-rose-900">
                       Tolak
                     </button>
                   </div>
-                </>
+                </div>
               )}
             </section>
           )}
         </>
       )}
-    </main>
+    </EnterpriseShell>
   );
 }

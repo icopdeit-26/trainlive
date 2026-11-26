@@ -1,6 +1,8 @@
 'use client';
+
 import { useParams } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
+import { AlertBanner, EmptyState, EnterpriseShell, KpiCard, LoadingState, StatusBadge } from '@/components/EnterpriseShell';
 
 type Row = {
   id: string;
@@ -137,111 +139,84 @@ export default function PrivacyRequests() {
     : [];
 
   return (
-    <main className="mx-auto max-w-7xl space-y-5 p-6">
-      <a href={'/host/' + encodeURIComponent(classId) + '/privacy'} className="text-teal-800 underline">
-        Kembali ke Privacy Control Center
-      </a>
-      <h1 className="text-3xl font-bold">Data Subject Request Center</h1>
-      <p>
-        Pencatatan permintaan hak subjek data. Gunakan nomor referensi dokumen internal, bukan NIK, email atau isi dokumen
-        pribadi. Tidak ada ekspor atau penghapusan otomatis.
-      </p>
-      {error && <p role="alert" className="rounded bg-rose-50 p-3 text-rose-900">{error}</p>}
-      {notice && <p role="status" className="rounded bg-teal-50 p-3 text-teal-900">{notice}</p>}
-      {!m && !error && <p role="status">Memuat register...</p>}
+    <EnterpriseShell
+      classId={classId}
+      eyebrow="M19 / Data Subject Rights"
+      title="Data Subject Request Center"
+      subtitle="Pencatatan permintaan hak subjek data (UU PDP Pasal 5–13). Gunakan nomor referensi dokumen internal, bukan NIK/email. Pemenuhan tetap manual."
+      backHref={`/host/${encodeURIComponent(classId)}/privacy`}
+      backLabel="Kembali ke Privacy Center"
+    >
+      <AlertBanner kind="error" message={error} />
+      <AlertBanner kind="success" message={notice} />
+      {!m && !error && <LoadingState label="Memuat register Data Subject Request..." />}
 
       {m && (
         <>
-          <div className="grid gap-3 sm:grid-cols-3">
-            {[
-              ['Open', m.totals.open],
-              ['Overdue', m.totals.overdue],
-              ['Completed', m.totals.completed]
-            ].map(([t, v]) => (
-              <article key={String(t)} className="rounded-xl border bg-white p-4">
-                <p className="text-sm text-slate-600">{t}</p>
-                <strong className="text-2xl">{v}</strong>
-              </article>
-            ))}
-          </div>
+          <section className="grid gap-3 sm:grid-cols-3">
+            <KpiCard label="Open Requests" value={m.totals.open} tone="amber" />
+            <KpiCard label="Overdue SLA" value={m.totals.overdue} tone={m.totals.overdue > 0 ? 'rose' : 'teal'} />
+            <KpiCard label="Completed" value={m.totals.completed} tone="teal" />
+          </section>
 
           {m.canWrite && (
-            <form onSubmit={create} className="space-y-3 rounded-xl border bg-white p-4">
-              <h2 className="font-bold">Registrasi permintaan</h2>
+            <form onSubmit={create} className="workspace-card space-y-4 p-5">
+              <h2 className="text-lg font-extrabold">Registrasi Permintaan Hak Subjek Data</h2>
               <div className="flex flex-wrap items-end gap-2">
-                <label className="flex-1 text-sm">
+                <label className="flex-1 text-sm font-semibold">
                   Cari peserta (server-side)
-                  <input
-                    maxLength={100}
-                    value={participantSearchInput}
-                    onChange={e => setParticipantSearchInput(e.target.value)}
-                    placeholder="Ketik nama peserta..."
-                    className="mt-1 block w-full rounded border p-2"
-                  />
+                  <input maxLength={100} value={participantSearchInput} onChange={e => setParticipantSearchInput(e.target.value)} placeholder="Ketik nama peserta..." className="field-input mt-1" />
                 </label>
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={() => {
-                    setParticipantPage(1);
-                    setParticipantSearch(participantSearchInput.trim());
-                  }}
-                  className="rounded border px-3 py-2 text-sm"
+                  onClick={() => { setParticipantPage(1); setParticipantSearch(participantSearchInput.trim()); }}
+                  className="rounded-xl border border-[#cadce1] bg-white px-4 py-3 text-xs font-extrabold"
                 >
-                  Cari peserta
+                  Cari Peserta
                 </button>
               </div>
-              <label className="block text-sm">
+              <label className="block text-sm font-semibold">
                 Peserta kelas
-                <select required value={participant} onChange={e => setParticipant(e.target.value)} className="mt-1 block w-full rounded border p-2">
+                <select required value={participant} onChange={e => setParticipant(e.target.value)} className="field-input mt-1">
                   <option value="">Pilih peserta ({m.participantTotal} cocok)</option>
                   {m.participants.map(p => (
                     <option key={p.id} value={p.id}>{p.name}</option>
                   ))}
                 </select>
               </label>
-              <div className="flex items-center gap-2 text-sm">
-                <button
-                  type="button"
-                  disabled={busy || participantPage <= 1}
-                  onClick={() => setParticipantPage(p => p - 1)}
-                  className="rounded border px-2 py-1"
-                >
+              <div className="flex items-center gap-2 text-xs font-semibold">
+                <button type="button" disabled={busy || participantPage <= 1} onClick={() => setParticipantPage(p => p - 1)} className="rounded-lg border bg-white px-3 py-1.5">
                   Peserta sebelumnya
                 </button>
                 <span>
                   Halaman peserta {m.participantPage} / {Math.max(1, Math.ceil(m.participantTotal / m.participantPageSize))}
                 </span>
-                <button
-                  type="button"
-                  disabled={busy || participantPage * m.participantPageSize >= m.participantTotal}
-                  onClick={() => setParticipantPage(p => p + 1)}
-                  className="rounded border px-2 py-1"
-                >
+                <button type="button" disabled={busy || participantPage * m.participantPageSize >= m.participantTotal} onClick={() => setParticipantPage(p => p + 1)} className="rounded-lg border bg-white px-3 py-1.5">
                   Peserta berikutnya
                 </button>
               </div>
-              <label className="block text-sm">
-                Jenis
-                <select value={kind} onChange={e => setKind(e.target.value)} className="mt-1 block w-full rounded border p-2">
-                  {KINDS.map(k => (
-                    <option key={k} value={k}>{k}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="block text-sm">
-                Referensi internal
-                <input required minLength={8} maxLength={160} value={requestRef} onChange={e => setRequestRef(e.target.value)} className="mt-1 block w-full rounded border p-2" />
-              </label>
-              <label className="block text-sm">
-                Target operasional (zona waktu perangkat)
-                <input type="datetime-local" required value={due} onChange={e => setDue(e.target.value)} className="mt-1 block w-full rounded border p-2" />
-              </label>
-              <p className="text-sm text-slate-600">
-                Target ditentukan petugas sesuai kewajiban yang berlaku; bukan kalkulasi tenggat hukum otomatis.
-              </p>
-              <button disabled={busy} className="rounded bg-teal-800 px-4 py-2 text-white">
-                Registrasi
+              <div className="grid gap-3 sm:grid-cols-3">
+                <label className="text-sm font-semibold">
+                  Jenis hak
+                  <select value={kind} onChange={e => setKind(e.target.value)} className="field-input mt-1">
+                    {KINDS.map(k => (
+                      <option key={k} value={k}>{k}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-sm font-semibold">
+                  Referensi internal (min 8 karakter)
+                  <input required minLength={8} maxLength={160} value={requestRef} onChange={e => setRequestRef(e.target.value)} className="field-input mt-1" />
+                </label>
+                <label className="text-sm font-semibold">
+                  Target operasional
+                  <input type="datetime-local" required value={due} onChange={e => setDue(e.target.value)} className="field-input mt-1" />
+                </label>
+              </div>
+              <p className="text-xs text-slate-600">Target ditentukan petugas sesuai kewajiban yang berlaku; bukan kalkulasi tenggat hukum otomatis.</p>
+              <button disabled={busy} className="rounded-xl bg-[#0b796f] px-5 py-2.5 text-sm font-extrabold text-white">
+                Registrasi Permintaan
               </button>
             </form>
           )}
@@ -252,141 +227,100 @@ export default function PrivacyRequests() {
               setPage(1);
               setSearchQuery(searchInput.trim());
             }}
-            className="grid gap-3 rounded-xl border bg-white p-4 sm:grid-cols-5"
+            className="workspace-card grid gap-3 p-4 sm:grid-cols-5"
           >
-            <label className="text-sm">
+            <label className="text-sm font-semibold">
               Status
-              <select
-                value={statusFilter}
-                onChange={e => {
-                  setStatusFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="mt-1 block w-full rounded border p-2"
-              >
+              <select value={statusFilter} onChange={e => { setStatusFilter(e.target.value); setPage(1); }} className="field-input mt-1">
                 {STATUSES.map(s => (
                   <option key={s} value={s}>{s}</option>
                 ))}
               </select>
             </label>
-            <label className="text-sm">
+            <label className="text-sm font-semibold">
               Jenis
-              <select
-                value={kindFilter}
-                onChange={e => {
-                  setKindFilter(e.target.value);
-                  setPage(1);
-                }}
-                className="mt-1 block w-full rounded border p-2"
-              >
+              <select value={kindFilter} onChange={e => { setKindFilter(e.target.value); setPage(1); }} className="field-input mt-1">
                 <option value="all">all</option>
                 {KINDS.map(k => (
                   <option key={k} value={k}>{k}</option>
                 ))}
               </select>
             </label>
-            <label className="flex items-center gap-2 pt-5 text-sm">
-              <input
-                type="checkbox"
-                checked={overdueOnly}
-                onChange={e => {
-                  setOverdueOnly(e.target.checked);
-                  setPage(1);
-                }}
-              />
+            <label className="flex items-center gap-2 pt-5 text-sm font-semibold">
+              <input type="checkbox" checked={overdueOnly} onChange={e => { setOverdueOnly(e.target.checked); setPage(1); }} />
               Hanya Overdue
             </label>
-            <label className="text-sm sm:col-span-2">
+            <label className="text-sm font-semibold sm:col-span-2">
               Cari referensi
               <div className="mt-1 flex gap-2">
-                <input
-                  maxLength={120}
-                  value={searchInput}
-                  onChange={e => setSearchInput(e.target.value)}
-                  placeholder="Nomor referensi..."
-                  className="block w-full rounded border p-2"
-                />
-                <button type="submit" disabled={busy} className="rounded bg-teal-800 px-3 py-2 text-sm text-white">
+                <input maxLength={120} value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Nomor referensi..." className="field-input" />
+                <button type="submit" disabled={busy} className="rounded-xl bg-[#0b796f] px-4 py-2 text-xs font-extrabold text-white">
                   Cari
                 </button>
               </div>
             </label>
           </form>
 
-          <div className="overflow-x-auto rounded-xl border bg-white">
-            <table className="w-full text-left text-sm">
-              <thead>
-                <tr className="bg-slate-50">
-                  <th className="p-3">Referensi</th>
-                  <th className="p-3">Jenis</th>
-                  <th className="p-3">Status</th>
-                  <th className="p-3">Target</th>
-                  <th className="p-3">Aksi</th>
-                </tr>
-              </thead>
-              <tbody>
-                {m.requests.length === 0 && (
+          <section className="workspace-card overflow-x-auto p-5">
+            {m.requests.length === 0 ? (
+              <EmptyState title="Tidak ada permintaan yang cocok dengan filter" />
+            ) : (
+              <table className="workspace-table w-full text-left text-sm">
+                <thead>
                   <tr>
-                    <td colSpan={5} className="p-4 text-center text-slate-500">
-                      Tidak ada permintaan yang cocok dengan filter.
-                    </td>
+                    <th>Referensi</th>
+                    <th>Jenis</th>
+                    <th>Status</th>
+                    <th>Target (WIB)</th>
+                    <th>Aksi</th>
                   </tr>
-                )}
-                {m.requests.map(r => (
-                  <tr key={r.id} className="border-t">
-                    <td className="p-3">{r.reference}</td>
-                    <td className="p-3">{r.kind}</td>
-                    <td className="p-3">
-                      {r.status}
-                      {r.overdue ? ' / OVERDUE' : ''}
-                    </td>
-                    <td className="p-3">{new Date(r.dueAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB</td>
-                    <td className="p-3">
-                      <button
-                        disabled={busy}
-                        onClick={() => {
-                          setSelected(r.id);
-                          setRef('');
-                        }}
-                        className="text-teal-800 underline"
-                      >
-                        Detail
-                      </button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className="text-sm text-slate-600">Permintaan yang belum selesai diprioritaskan.</p>
-          <div className="flex flex-wrap items-center gap-3">
-            <button disabled={busy || page <= 1} onClick={() => setPage(p => p - 1)} className="rounded border px-3 py-2">
+                </thead>
+                <tbody>
+                  {m.requests.map(r => (
+                    <tr key={r.id}>
+                      <td className="font-mono font-bold">{r.reference}</td>
+                      <td>{r.kind}</td>
+                      <td>
+                        <StatusBadge status={r.overdue ? 'overdue' : r.status} label={r.overdue ? `${r.status} / OVERDUE` : r.status} />
+                      </td>
+                      <td>{new Date(r.dueAt).toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB</td>
+                      <td>
+                        <button disabled={busy} onClick={() => { setSelected(r.id); setRef(''); }} className="text-xs font-extrabold text-teal-800 underline">
+                          Detail
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
+
+          <div className="flex flex-wrap items-center gap-3 text-sm font-semibold">
+            <button disabled={busy || page <= 1} onClick={() => setPage(p => p - 1)} className="rounded-xl border border-[#cadce1] bg-white px-4 py-2">
               Sebelumnya
             </button>
             <span>
               Halaman {m.page} dari {Math.max(1, Math.ceil(m.total / m.pageSize))} · {m.total} record
             </span>
-            <button
-              disabled={busy || page * m.pageSize >= m.total}
-              onClick={() => setPage(p => p + 1)}
-              className="rounded border px-3 py-2"
-            >
+            <button disabled={busy || page * m.pageSize >= m.total} onClick={() => setPage(p => p + 1)} className="rounded-xl border border-[#cadce1] bg-white px-4 py-2">
               Berikutnya
             </button>
           </div>
 
           {current && (
-            <section className="space-y-3 rounded-xl border bg-white p-4">
-              <h2 className="font-bold">
-                {current.reference} — {current.status}
-              </h2>
+            <section className="workspace-card space-y-3 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-lg font-extrabold">{current.reference}</h2>
+                <StatusBadge status={current.overdue ? 'overdue' : current.status} />
+              </div>
               {actions.length > 0 && (
-                <>
-                  <label className="block text-sm">
-                    Referensi bukti tindakan
-                    <input minLength={8} maxLength={160} value={ref} onChange={e => setRef(e.target.value)} className="mt-1 block w-full rounded border p-2" />
+                <div className="space-y-3 rounded-xl border border-[#dce9ec] bg-[#f8fbfb] p-4">
+                  <label className="block text-sm font-bold">
+                    Referensi bukti tindakan (min 8 karakter)
+                    <input minLength={8} maxLength={160} value={ref} onChange={e => setRef(e.target.value)} className="field-input mt-1" />
                   </label>
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2">
                     {actions.map(action => (
                       <button
                         key={action}
@@ -396,18 +330,18 @@ export default function PrivacyRequests() {
                             void act({ action, requestId: current.id, reference: ref });
                           }
                         }}
-                        className="rounded border px-4 py-2"
+                        className="rounded-xl bg-[#0b796f] px-4 py-2 text-xs font-extrabold text-white"
                       >
                         {action}
                       </button>
                     ))}
                   </div>
-                </>
+                </div>
               )}
             </section>
           )}
         </>
       )}
-    </main>
+    </EnterpriseShell>
   );
 }
