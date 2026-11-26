@@ -299,6 +299,7 @@ export default function HostPage(){
         {access&&role&&<a href={'/host/'+id+'/gamification-overview'} className="block rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:text-teal-700">Engagement &amp; Rewards</a>}
         {access&&role&&<a href={'/host/'+id+'/attendance-overview'} className="block rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:text-teal-700">Attendance Overview</a>}
         {access&&canManage&&<a href={'/host/'+id+'/worksheet-review'} className="block rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:text-teal-700">Worksheet Review</a>}
+        {access&&canManage&&<a href={'/host/'+id+'/certificates'} className="block rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:text-teal-700">Certificate Register</a>}
         <EnterpriseNavigation classId={id}/>
         {LMS_ENABLED&&<a href={'/host/'+id+'/lms'} className="block rounded-lg px-2.5 py-2 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 hover:text-teal-700">LMS Course Builder</a>}
         {loginMode==='sso_ready'&&<button type="button" onClick={()=>void logout()} className="mt-1 block w-full rounded-lg border-t border-slate-100 px-2.5 pt-2 pb-1.5 text-left text-xs font-bold text-rose-700 hover:bg-rose-50">Keluar Sesi</button>}
