@@ -72,6 +72,25 @@ jobs:
           node tools/trainlive/db-setup.mjs status
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/12_enterprise_role_catalog.sql
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -v app_password=trainlive_ci_web_only -f deploy/hostinger/create-runtime-role.sql
+      - name: Upgrade from tracked migration 022 with existing class data
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -c "CREATE DATABASE trainlive_upgrade_ci"
+          export DATABASE_URL_ADMIN="${DATABASE_URL_ADMIN%/*}/trainlive_upgrade_ci"
+          node tools/trainlive/db-setup.mjs migrate --through=022
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = 22
+          node tools/trainlive/seed.mjs
+          d="$(TZ=Asia/Makassar date +%F)"
+          node tools/trainlive/create-class.mjs "$d" UPGRADE-CI > /tmp/trainlive-upgrade.json
+          id="$(jq -r .class_id /tmp/trainlive-upgrade.json)"
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_session WHERE id='$id'")" = 1
+          node tools/trainlive/db-setup.mjs migrate
+          node tools/trainlive/db-setup.mjs status
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = 60
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_session WHERE id='$id'")" = 1
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_item WHERE class_id='$id'")" = 17
+          node tools/trainlive/db-setup.mjs migrate
       - name: Real-PostgreSQL RLS isolation tests
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/01_rls_isolation.sql
       - name: Auto-LK2 and worksheet points isolation
@@ -223,6 +242,7 @@ jobs:
           done
       - name: Hostinger VPS Compose contract and container builds
         run: |
+          docker compose --env-file deploy/hostinger/hostinger.env.example -f deploy/hostinger/compose.yaml -f deploy/hostinger/compose.shared-proxy.yaml config --format json | jq -e '.services.app.ports | length == 1 and all(.[]; .host_ip == "127.0.0.1")' >/dev/null
           bash -n deploy/hostinger/bootstrap.sh
           bash -n deploy/hostinger/backup.sh
           bash -n deploy/hostinger/install-backup-timer.sh

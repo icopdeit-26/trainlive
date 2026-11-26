@@ -96,9 +96,17 @@ fi
 if [[ "$enc_mode" == "gpg" && -z "$gpg_rec" ]]; then
  die "TRAINLIVE_BACKUP_GPG_RECIPIENT is required when TRAINLIVE_BACKUP_ENCRYPTION=gpg"
 fi
+proxy_mode="$(read_var TRAINLIVE_HOSTINGER_PROXY_MODE)"
+proxy_mode="${proxy_mode:-bundled}"
+compose_files=(-f "$script_dir/compose.yaml")
+case "$proxy_mode" in
+ bundled) ;;
+ shared) compose_files+=(-f "$script_dir/compose.shared-proxy.yaml") ;;
+ *) die "Proxy mode must be bundled or shared" ;;
+esac
 (
  cd "$repo_root"
- docker compose --env-file "$env_file" -f "$script_dir/compose.yaml" config --quiet >/dev/null
+ docker compose --env-file "$env_file" "${compose_files[@]}" config --quiet >/dev/null
 ) || die "Invalid private Docker Compose configuration"
 if [[ "$local_2fa" == "true" && "$oidc_partial" != true ]]; then
  note "Secrets, DNS hostname, Standalone Admin 2FA mode and Compose configuration are valid"

@@ -102,7 +102,7 @@ async function status(db) {
   return pending;
 }
 
-async function migrate(db, baselineThrough) {
+async function migrate(db, baselineThrough, through) {
   const lock = (await db.query('SELECT pg_try_advisory_lock($1::bigint) AS locked', [MIGRATION_ADVISORY_LOCK_KEY])).rows[0];
   if (!lock?.locked) {
     fail('another migration process holds the database migration lock; aborting to prevent concurrent schema changes');
@@ -113,7 +113,9 @@ async function migrate(db, baselineThrough) {
     const core = (await db.query("SELECT to_regclass('trainlive.class_session') IS NOT NULL AS present")).rows[0].present;
     if (core && applied.size === 0 && !baselineThrough)
       fail('schema trainlive already exists but no tracking rows. If it was migrated manually, rerun with --baseline-through=NNN (last applied file number).');
+    if (through && !files.some(m => m.num === through)) fail("unknown migration limit");
     for (const m of files) {
+      if (through && m.num > through) break;
       const sha = applied.get(m.file);
       if (sha) {
         if (sha !== m.sha) fail(`${m.file} changed after it was applied; create a new migration instead`);
@@ -172,6 +174,8 @@ async function verify() {
 }
 
 const [cmd, ...args] = process.argv.slice(2);
+const through = args.find(a => a.startsWith('--through='))?.split('=')[1];
+if (args.some(a => a.startsWith('--through=')) && (cmd !== 'migrate' || !/^\d{3}$/.test(through || '') || process.env.CI !== 'true')) fail('--through is restricted to CI migration fixtures');
 const baseline = args.find(a => a.startsWith('--baseline-through='))?.split('=')[1];
 if (baseline && !/^\d{3}$/.test(baseline)) fail('--baseline-through expects a 3-digit migration number');
 if (cmd === 'verify') await verify();
@@ -179,7 +183,7 @@ else if (['status', 'migrate', 'runtime-role'].includes(cmd)) {
   const db = await connect('DATABASE_URL_ADMIN');
   try {
     if (cmd === 'status') process.exitCode = (await status(db)) ? 2 : 0;
-    else if (cmd === 'migrate') await migrate(db, baseline);
+    else if (cmd === 'migrate') await migrate(db, baseline, through);
     else await runtimeRole(db, args.includes('--rotate'));
   } finally { await db.end(); }
 } else {
