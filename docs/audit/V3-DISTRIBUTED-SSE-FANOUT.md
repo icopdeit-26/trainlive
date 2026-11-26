@@ -1,0 +1,2 @@
+# WP07 fan-out acceptance
+Verified previous run 45867660922: cross-process 33ms, single subscriber 289ms, dependency audit zero vulnerabilities, 600 API p95 1608ms. New candidate expands distributed acceptance to 30 distinct authenticated sessions in one synthetic class. Measures each receipt independently with concurrent reads, reports p95 and maximum action-to-event latency and requires all 30 receive. Not 600-user certification; CI pending. LMS OFF; no merge/deploy.

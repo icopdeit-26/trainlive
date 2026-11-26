@@ -571,7 +571,7 @@ jobs:
             curl -fsS http://localhost:$port/api/health | jq -e '.ready==true'
           done
           d="$(TZ=Asia/Makassar date +%F)"
-          fixture="$(node tools/trainlive/create-class.mjs "$d" DISTRIBUTED-SSE)"
+          fixture="$(TRAINLIVE_CLASS_CAPACITY=30 node tools/trainlive/create-class.mjs "$d" DISTRIBUTED-SSE)"
           class_id="$(jq -r '.class_id' <<<"$fixture")"
           join_code="$(jq -r '.join_code' <<<"$fixture")"
           node tools/trainlive/provision-facilitator.mjs "$class_id" distributed-sse@example.invalid | tail -n 1 > "$token_file"
