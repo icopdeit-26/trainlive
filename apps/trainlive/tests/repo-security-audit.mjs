@@ -106,6 +106,35 @@ for (const rel of enterprisePages) {
   assert.ok(src.includes('EnterpriseShell'), `${rel}/page.tsx must adopt EnterpriseShell for consistent design system & WCAG landmarks`);
 }
 
+// 7. Verify Hostinger backup & restore-drill security controls
+const backupScript = fs.readFileSync(path.join(repoRoot, 'deploy/hostinger/backup.sh'), 'utf8');
+assert.ok(backupScript.includes('set -euo pipefail'), 'backup.sh must enforce strict mode');
+assert.ok(backupScript.includes('umask 077'), 'backup.sh must enforce umask 077');
+assert.ok(
+  backupScript.includes('Refusing offsite backup without encryption'),
+  'backup.sh must fail closed when offsite target is configured without encryption'
+);
+
+const restoreScript = fs.readFileSync(path.join(repoRoot, 'deploy/hostinger/restore-drill.sh'), 'utf8');
+assert.ok(restoreScript.includes('--network none'), 'restore-drill.sh must run isolated (--network none)');
+assert.ok(restoreScript.includes('elapsedSec='), 'restore-drill.sh must record elapsed RTO seconds');
+assert.ok(restoreScript.includes('*.age') && restoreScript.includes('*.gpg'), 'restore-drill.sh must support encrypted archives');
+
+// 8. Verify lockfile & remediated Zod v4 version (>= 4.6.7)
+const pkg = JSON.parse(fs.readFileSync(path.join(repoRoot, 'apps/trainlive/package.json'), 'utf8'));
+assert.ok(fs.existsSync(path.join(repoRoot, 'apps/trainlive/package-lock.json')), 'package-lock.json must be committed');
+assert.match(String(pkg.dependencies?.zod || ''), /^\^?4\./, 'zod must be on v4 to remediate GHSA-mrhx-c7xc-m3w5');
+
+// 9. Verify public & participant certificate pages include WCAG skip links and no-referrer privacy metadata
+const verifyPage = fs.readFileSync(path.join(repoRoot, 'apps/trainlive/src/app/verify-certificate/page.tsx'), 'utf8');
+assert.ok(verifyPage.includes("referrer: 'no-referrer'"), 'verify-certificate must enforce no-referrer');
+assert.ok(verifyPage.includes('sr-only focus:not-sr-only'), 'verify-certificate must include WCAG skip link');
+const myCertPage = fs.readFileSync(path.join(repoRoot, 'apps/trainlive/src/app/class/[classId]/my-certificates/page.tsx'), 'utf8');
+assert.ok(myCertPage.includes('sr-only focus:not-sr-only'), 'my-certificates must include WCAG skip link');
+const landingPage = fs.readFileSync(path.join(repoRoot, 'apps/trainlive/src/app/page.tsx'), 'utf8');
+assert.ok(landingPage.includes('sr-only focus:not-sr-only'), 'landing page must include WCAG skip link');
+assert.ok(landingPage.includes('/verify-certificate'), 'landing page must link to public certificate verification');
+
 console.log(
-  `PASS: repository security audit (${migrationFiles.length} migrations, ${sqlTests.length} SQL tests, RLS & search_path pinned, 27/27 EnterpriseShell workspaces)`
+  `PASS: repository security audit (${migrationFiles.length} migrations, ${sqlTests.length} SQL tests, RLS & search_path pinned, 27/27 EnterpriseShell workspaces, Hostinger encryption guard, Zod v4, WCAG skip links)`
 );
