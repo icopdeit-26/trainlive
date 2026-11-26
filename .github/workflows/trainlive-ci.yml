@@ -299,13 +299,13 @@ jobs:
           curl -fsS "http://localhost:3341/api/auth/staff/status?classId=$class_id" | \
             jq -e '.configured==true and .manualAllowed==false and .authenticated==false'
           echo "PASS: real-domain Hostinger production rejects staff JWT bearer and requires SSO/MFA"
-      - name: Block critical production dependency vulnerabilities
+      - name: Block high and critical production dependency vulnerabilities
         run: |
-          # npm install above generates a resolved lockfile for this exact CI run.
-          # Scan production dependencies only; never suppress critical findings.
-          npm audit --prefix apps/trainlive --omit=dev --audit-level=critical
-      - name: Block critical training-tool dependency vulnerabilities
-        run: npm audit --prefix tools/trainlive --omit=dev --audit-level=critical
+          # npm ci validates the committed lockfile. Fail on high or critical findings.
+          node -e "const p=require('./apps/trainlive/package-lock.json').packages; for(const [k,v] of Object.entries(p)) if(k.endsWith('/postcss') && v.version !== '8.5.33') throw Error('Unexpected PostCSS version '+v.version)"
+          npm audit --prefix apps/trainlive --omit=dev --audit-level=high
+      - name: Block high and critical training-tool dependency vulnerabilities
+        run: npm audit --prefix tools/trainlive --omit=dev --audit-level=high
       - name: Staff report and CSV export are class-bound
         shell: bash
         run: |

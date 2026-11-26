@@ -12,7 +12,7 @@ const letters='ABCDEFGHIJ'.split('');
 // Answer keys are withheld from every API caller until reveal, so read them from the seed.
 const seed=JSON.parse(readFileSync(new URL('../../seed/customer-trust-challenge.v2.json',import.meta.url),'utf8'));
 const keyOf=k=>seed.items.find(i=>i.key===k);
-const failures=[];const timings=[];
+const failures=[];const timings=[];const endpoints=new Map();
 const fail=(c,msg)=>{failures.push(`[${c}] ${msg}`);};
 const expect=(c,cond,msg)=>{if(!cond)fail(c,msg);};
 const rnd=n=>Math.floor(Math.random()*n);
@@ -24,7 +24,11 @@ async function call(path,{method='GET',body,cookie,token}={}) {
  if(cookie)headers.cookie=cookie;
  if(token)headers.authorization='Bearer '+token;
  const r=await fetch(base+path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(60000)});
- timings.push(performance.now()-t);
+ const elapsed=performance.now()-t;
+ timings.push(elapsed);
+ const endpoint=method+' '+path.replace(/\/api\/class\/[^/]+/,'/api/class/:id').split('?')[0];
+ if(!endpoints.has(endpoint))endpoints.set(endpoint,[]);
+ endpoints.get(endpoint).push(elapsed);
  const ct=r.headers.get('content-type')||'';
  const data=ct.includes('json')?await r.json().catch(()=>null):Buffer.from(await r.arrayBuffer());
  return {status:r.status,data,headers:r.headers};
@@ -189,5 +193,8 @@ const pct=q=>Math.round(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*
 console.log(JSON.stringify({classes:results.map(r=>({kelas:r.C,peserta:r.participants,skor_tertinggi:r.expectedMax,
  report_keys:r.report?Object.keys(r.report).slice(0,8):null})),requests:timings.length,
  p50_ms:pct(.5),p95_ms:pct(.95),max_ms:Math.round(sorted.at(-1)),total_s:Math.round((performance.now()-t0)/1000)},null,1));
+const profiles=[...endpoints].map(([endpoint,values])=>{const s=values.sort((a,b)=>a-b);return {endpoint,count:s.length,p50_ms:Math.round(s[Math.ceil(s.length*.5)-1]),p95_ms:Math.round(s[Math.ceil(s.length*.95)-1]),max_ms:Math.round(s.at(-1))}}).sort((a,b)=>b.p95_ms-a.p95_ms);
+console.log('Endpoint latency profile (synthetic, no class IDs): '+JSON.stringify(profiles));
+console.log('SLA evidence: '+JSON.stringify({target_p95_ms:300,actual_p95_ms:pct(.95),met:pct(.95)<=300,scope:'all synthetic requests; hosted acceptance separate'}));
 if(failures.length){console.log('FAILURES ('+failures.length+'):');const uniq=[...new Set(failures)];uniq.slice(0,60).forEach(f=>console.log(' - '+f));process.exit(1);}
 console.log('PASS: semua kelas berjalan paralel tanpa error, skor cocok, isolasi terjaga');
