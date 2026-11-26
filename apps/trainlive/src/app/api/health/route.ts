@@ -100,6 +100,10 @@ export async function GET() {
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.privacy_inventory(uuid)'),'EXECUTE')
                 AND to_regprocedure('trainlive.save_privacy_retention_proposal(uuid,text,integer,text)') IS NOT NULL
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.save_privacy_retention_proposal(uuid,text,integer,text)'),'EXECUTE')
+                AND to_regprocedure('trainlive.privacy_retention_register(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.privacy_retention_register(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.decide_privacy_retention(uuid,uuid,text,text)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.decide_privacy_retention(uuid,uuid,text,text)'),'EXECUTE')
                 AND (NOT $1::boolean OR (
                   to_regprocedure('trainlive.lms_admin_catalog(uuid)') IS NOT NULL
                   AND to_regprocedure('trainlive.lms_learner_catalog(uuid)') IS NOT NULL
