@@ -7,7 +7,7 @@ on:
       - "tools/trainlive/**"
       - "apps/trainlive/**"
       - "deploy/hostinger/**"
-      - "docs/VERCEL-NEON-AUTH0-ACTIVATION.md"
+      - "docs/**"
       - ".dockerignore"
       - ".github/workflows/trainlive-ci.yml"
   pull_request:
@@ -17,7 +17,7 @@ on:
       - "tools/trainlive/**"
       - "apps/trainlive/**"
       - "deploy/hostinger/**"
-      - "docs/VERCEL-NEON-AUTH0-ACTIVATION.md"
+      - "docs/**"
       - ".dockerignore"
       - ".github/workflows/trainlive-ci.yml"
 
@@ -53,6 +53,8 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Validate 470-ID UAT evidence ledger
+        run: node tools/trainlive/validate-uat-ledger.mjs
       - name: Check seed fidelity and shape
         run: node tools/trainlive/validate-seed.mjs
       - name: Install database tooling
@@ -603,3 +605,35 @@ jobs:
           node tools/trainlive/provision-facilitator.mjs "$id" enterprise-uat@example.invalid | tail -n 1 > "$token_file"
           node tools/trainlive/promote-admin.mjs "$id" enterprise-uat@example.invalid APPROVE-TRAINLIVE-SUPER-ADMIN
           node tools/trainlive/test-enterprise-b01-b04.mjs http://localhost:3345 "$id" "$other" "$token_file"
+
+      - name: 600 synthetic participants across 20 full-session classes
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          umask 077
+          npm run start --prefix apps/trainlive -- -p 3346 > /tmp/trainlive-full600.log 2>&1 &
+          pid=$!
+          fixture="$(mktemp)"
+          trap 'kill "$pid" 2>/dev/null || true; rm -f "$fixture"' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3346/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3346/api/health | jq -e '.ready==true'
+          # This is a disposable CI database, never a hosted environment.
+          test "$CI" = true
+          test "$DATABASE_URL_ADMIN" = 'postgresql://trainlive_owner:trainlive_ci_only@localhost:5432/trainlive'
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -c "TRUNCATE trainlive.join_throttle"
+          d="$(TZ=Asia/Makassar date +%F)"
+          for n in $(seq 1 20); do
+            c="$(node tools/trainlive/create-class.mjs "$d" "FULL600-$n")"
+            id="$(jq -r .class_id <<<"$c")"
+            code="$(jq -r .join_code <<<"$c")"
+            psql "$DATABASE_URL_ADMIN" -q -v ON_ERROR_STOP=1 -c "UPDATE trainlive.class_item SET timer_sec=600 WHERE class_id='$id' AND timer_sec>0"
+            tok="$(node tools/trainlive/provision-facilitator.mjs "$id" "full600-$n@example.invalid" | tail -n 1)"
+            jq -nc --arg i "$id" --arg c "$code" --arg t "$tok" '{class_id:$i,join_code:$c,staff_token:$t}' >> "$fixture"
+          done
+          jq -s . "$fixture" > "$fixture.json"
+          trap 'kill "$pid" 2>/dev/null || true; rm -f "$fixture" "$fixture.json"' EXIT
+          node tools/trainlive/test-multiclass-sim.mjs http://localhost:3346 "$fixture.json" 30
