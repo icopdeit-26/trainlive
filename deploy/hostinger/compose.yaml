@@ -83,6 +83,10 @@ services:
       TRAINLIVE_OIDC_MFA_ACR: ${TRAINLIVE_OIDC_MFA_ACR:-}
       TRAINLIVE_OIDC_ACR_VALUES: ${TRAINLIVE_OIDC_ACR_VALUES:-}
       TRAINLIVE_OIDC_REQUEST_AMR: ${TRAINLIVE_OIDC_REQUEST_AMR:-false}
+      # Optional custom Unicode TTF/OTF font overrides for PDF completion certificates.
+      # Defaults to the bundled open-source DejaVu Sans TTF font when unset.
+      TRAINLIVE_CERTIFICATE_FONT_PATH: ${TRAINLIVE_CERTIFICATE_FONT_PATH:-}
+      TRAINLIVE_CERTIFICATE_FONT_BOLD_PATH: ${TRAINLIVE_CERTIFICATE_FONT_BOLD_PATH:-}
     volumes:
       - ${TRAINLIVE_OPS_DIR:-/var/lib/trainlive/ops}:/run/trainlive-ops:ro
     healthcheck:
