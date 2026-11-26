@@ -1,33 +1,44 @@
-# TrainLive enterprise release gate
+# TrainLive Enterprise Release Gate
 
-Status: implementation branch; not a production approval.
+**Status:** `NO-GO` for Production Release (Implementation & Stabilization Branch `feat/m01-m05-integration` — not yet production-approved).  
+**Last Verified:** 2026-11-26  
+**Candidate Branch:** `feat/m01-m05-integration` (PR #8)  
+**Target Production Domain:** `https://trainlive.rtiinstitute.id` (Hostinger KVM VPS)
 
-## Mandatory evidence
-- Exact candidate commit and successful GitHub Actions run (no skipped required tests).
-- Migration sequence 001–045 and SQL test sequence 14–35; validate checksums and upgrade from existing schema in a disposable environment.
-- Typecheck, production build, dependency audit and browser/API integration tests.
-- Tenant and class isolation, participant privacy, role enforcement and independent certificate approval.
-- Hostinger Compose configuration, private database networking, TLS and staff MFA.
-- Verified backup and isolated restore drill. Record elapsed recovery time, recovery point, backup checksum and operator sign-off separately; no RTO/RPO claim without evidence.
-- Close unresolved critical/high security findings and obtain business UAT approval.
+---
 
-## Production procedure
-1. Confirm the exact candidate SHA, green CI, approved UAT, maintenance window and named rollback owner.
-2. Inspect existing deployment via deploy/hostinger/preflight.sh; check disk capacity and secure secret configuration. Do not print credentials.
-3. Run backup.sh and validate its artifact using restore-drill.sh on isolated infrastructure. Preserve offsite encrypted backup under approved retention.
-4. Verify migration status with db-setup.mjs status. Never baseline an unverified schema.
-5. Use bootstrap.sh for new installations or upgrade.sh for an existing deployment only after approval.
-6. Verify internal and public HTTPS health, staff MFA, synthetic tenant isolation, participant join, live session and reporting. Do not use real customer data in smoke tests.
-7. Stop on failure. Preserve evidence. Do not automatically restore over production: assess data written since backup, compatibility and approved recovery plan. Recover in isolation first.
+## Mandatory Evidence Required Before Production GO
 
-## Known unresolved items
-CI runner failures without step logs; confirm account billing/runner status. Full enterprise functional coverage and security hardening remain pending, including formal attendance approval, certificate PDF/QR, configurable rubric/rewards, compliance and retention workflow, distributed telemetry, offsite backup replication and live scheduler activation. No production readiness claim until tested.
+1. **Exact candidate commit & green CI run:** Full `TrainLive integration` GitHub Actions run PASS with zero skipped mandatory steps on the exact release SHA.
+2. **Database migrations & SQL regression:** All **57 migrations (`001`–`057`)** and **46 SQL tests (`01`–`46`, including enterprise suite `14`–`46`)** PASS on fresh DB and upgrade path; migration checksums and advisory lock verified.
+3. **Application quality & unit tests:** `tsc --noEmit` (0 errors), `next build` (0 warnings/errors), `validate-seed.mjs`, and all **6 unit test suites** (`admin-2fa.mjs`, `oidc-issuer.mjs`, `oidc-google.mjs`, `themes.mjs`, `operations-telemetry.mjs`, `certificate-pdf.mjs`) PASS.
+4. **Dependency security:** Zero critical vulnerabilities (`npm audit --omit=dev --audit-level=critical` PASS); residual high advisories (`BL-007`) formally remediated or risk-accepted.
+5. **Security & Isolation:** Tenant/class RLS isolation, maker-checker enforcement (attendance, certificates, retention, DSR), local TOTP opt-in fail-closed (`404` when disabled), `certificate_only` JWT scope isolation, and public `/verify-certificate` privacy verified.
+6. **Hostinger KVM VPS Infrastructure:** Migrate `trainlive.rtiinstitute.id` to dedicated Hostinger KVM VPS running `deploy/hostinger/compose.yaml` (two-network architecture: `edge` + `private_db internal: true`), Caddy TLS, PostgreSQL 16, local TOTP 2FA.
+7. **Backup & Restore Drill:** Verified `backup.sh` archive checksum, encrypted offsite replication, isolated `restore-drill.sh` execution with recorded elapsed RTO/RPO, and active `trainlive-backup.timer`.
+8. **UAT & Capacity:** Mandatory scenarios in `docs/testing/MASTER-UAT-MATRIX.md` (450 scenarios) executed on staging, 25-browser UAT PASS, 600-user load capacity validated on representative VPS.
+9. **LMS Gate (Independent):** Keep `NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED=false` (verified `404` on all LMS pages/APIs) until dedicated PH21 LMS release gate is signed off.
 
-## M20 operations and scheduling
-- On a dedicated Hostinger VPS with systemd and Docker, use a root-owned trusted checkout (for example /opt/trainlive), root-owned hostinger.env mode 600, and private root-owned archive directory. The app receives only a read-only mount of the separate status directory.
-- After release approval and deployment, run `sudo bash deploy/hostinger/install-backup-timer.sh` from that checkout. It installs and enables a daily 02:00 Asia/Jakarta persistent timer. This is not supported on managed Node.js shared hosting.
-- Run `sudo systemctl start trainlive-backup.service` to generate initial evidence, then `sudo systemctl status trainlive-backup.service --no-pager` and `sudo systemctl list-timers trainlive-backup.timer --no-pager`.
-- Check the archive checksum and exercise restore-drill.sh using a private backup. Schedule encrypted offsite replication separately. Retention 14 days is a default, not regulatory certification.
-- The dashboard at /host/{classId}/system-operations is restricted to assigned platform super admins. Telemetry is per application process, includes failed/rejected transactions and probe transactions, and resets on restart. Backup status is local evidence only; a stale or unknown status requires investigation. There is no browser-triggered backup or restore.
-- Disable scheduling using `sudo systemctl disable --now trainlive-backup.timer`; do not delete archives as part of disabling the timer.
-- CI exercises synthetic backup success/failure, checksum, lock rejection, telemetry expiry and SQL authorization. Live systemd activation and recovery tests still require VPS access.
+---
+
+## Live Production Observation (2026-11-26)
+
+Read-only HTTPS inspection of `https://trainlive.rtiinstitute.id/api/health` returned:
+- **HTTP Status:** `503 Service Unavailable`
+- **Response Body:** `{"service":"trainlive","status":"setup_required","ready":false}`
+- **Observed Headers:** `platform: hostinger`, `panel: hpanel`, `Server: hcdn`
+
+**Conclusion:** Live production is currently **NO-GO** (`setup_required` on Hostinger hPanel/hCDN) and must be provisioned on dedicated Hostinger KVM VPS per `AGENTS.md` and `deploy/hostinger/README.md` before opening participant access.
+
+---
+
+## Production Deployment Procedure (Hostinger KVM VPS)
+
+1. Confirm exact candidate SHA, green CI, approved UAT, maintenance window, and named rollback owner.
+2. Inspect VPS via `bash deploy/hostinger/preflight.sh --check-dns` (never print secrets).
+3. Run `bash deploy/hostinger/backup.sh` and validate the archive with `bash deploy/hostinger/restore-drill.sh` on isolated infrastructure. Preserve encrypted offsite backup under approved retention.
+4. Verify migration status with `db-setup.mjs status`. Never baseline an unverified schema.
+5. Run `bash deploy/hostinger/bootstrap.sh` (first installation) or `bash deploy/hostinger/upgrade.sh` (existing deployment) only after approval.
+6. Provision/verify Super Admin 2FA (`setup-admin-2fa.mjs`) and install backup scheduler (`sudo bash deploy/hostinger/install-backup-timer.sh`).
+7. Run `bash deploy/hostinger/smoke.sh` and verify public HTTPS, `/api/health` `ready:true`, real MFA admin login/logout, synthetic tenant isolation, participant join, live session, certificate PDF/QR, and reporting. Never use real customer data in smoke tests.
+8. Stop immediately on any failure. Preserve evidence and execute approved rollback plan.
