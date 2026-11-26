@@ -4,7 +4,7 @@ import { transaction } from '@/lib/db';
 import { guardClass,privateError,requireSameOrigin } from '@/lib/api';
 export const runtime='nodejs';
 const schema=z.object({
- worksheetId:z.string().uuid(),data:z.record(z.unknown()),submit:z.boolean(),
+ worksheetId:z.string().uuid(),data:z.record(z.string(),z.unknown()),submit:z.boolean(),
  confirmNoSensitiveData:z.boolean().optional()
 }).strict();
 type Field={id:string;type:string;required?:boolean;options?:string[]};
