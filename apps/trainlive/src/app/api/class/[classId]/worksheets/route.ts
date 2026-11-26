@@ -47,12 +47,11 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
    const rows=(await db.query(
     "SELECT w.id,w.ws_key,w.title,w.module_no,w.slide_ref,w.payload,w.due_at,s.data_json,s.status,s.submitted_at FROM trainlive.class_worksheet w LEFT JOIN trainlive.worksheet_submission s ON s.class_id=w.class_id AND s.class_worksheet_id=w.id AND s.participant_id=$2 WHERE w.class_id=$1 ORDER BY w.module_no,w.ws_key",
     [s.classId,s.participantId])).rows;
-   const branding=(await db.query<{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}>(
-    'SELECT client_name AS "clientName",training_title AS "trainingTitle",training_subtitle AS "trainingSubtitle",theme_preset AS "themePreset" FROM trainlive.class_session WHERE id=$1',
-    [s.classId])).rows[0];
-   const participant=(await db.query<{displayName:string;unit:string}>(
-    'SELECT display_name AS "displayName",unit FROM trainlive.participant WHERE id=$1 AND class_id=$2',
-    [s.participantId,s.classId])).rows[0];
+   const context=(await db.query<{branding:{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string};participant:{displayName:string;unit:string}|null}>(
+    "SELECT jsonb_build_object('clientName',c.client_name,'trainingTitle',c.training_title,'trainingSubtitle',c.training_subtitle,'themePreset',c.theme_preset) AS branding, CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('displayName',p.display_name,'unit',p.unit) END AS participant FROM trainlive.class_session c LEFT JOIN trainlive.participant p ON p.class_id=c.id AND p.id=$2::uuid WHERE c.id=$1",
+    [s.classId,s.participantId])).rows[0];
+   const branding=context?.branding;
+   const participant=context?.participant??undefined;
    return {rows,branding,participant};
   });
   return NextResponse.json({worksheets:rows,branding,participant},{headers:{'Cache-Control':'no-store'}});
