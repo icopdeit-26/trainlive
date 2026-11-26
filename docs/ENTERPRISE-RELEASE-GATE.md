@@ -4,7 +4,7 @@ Status: implementation branch; not a production approval.
 
 ## Mandatory evidence
 - Exact candidate commit and successful GitHub Actions run (no skipped required tests).
-- Migration sequence 001–044 and SQL test sequence 14–34; validate checksums and upgrade from existing schema in a disposable environment.
+- Migration sequence 001–045 and SQL test sequence 14–35; validate checksums and upgrade from existing schema in a disposable environment.
 - Typecheck, production build, dependency audit and browser/API integration tests.
 - Tenant and class isolation, participant privacy, role enforcement and independent certificate approval.
 - Hostinger Compose configuration, private database networking, TLS and staff MFA.
@@ -21,4 +21,13 @@ Status: implementation branch; not a production approval.
 7. Stop on failure. Preserve evidence. Do not automatically restore over production: assess data written since backup, compatibility and approved recovery plan. Recover in isolation first.
 
 ## Known unresolved items
-CI runner failures without step logs; confirm account billing/runner status. Full enterprise functional coverage and security hardening remain pending, including formal attendance approval, certificate PDF/QR, configurable rubric/rewards, compliance and retention workflow, telemetry and backup scheduling. No production readiness claim until tested.
+CI runner failures without step logs; confirm account billing/runner status. Full enterprise functional coverage and security hardening remain pending, including formal attendance approval, certificate PDF/QR, configurable rubric/rewards, compliance and retention workflow, distributed telemetry, offsite backup replication and live scheduler activation. No production readiness claim until tested.
+
+## M20 operations and scheduling
+- On a dedicated Hostinger VPS with systemd and Docker, use a root-owned trusted checkout (for example /opt/trainlive), root-owned hostinger.env mode 600, and private root-owned archive directory. The app receives only a read-only mount of the separate status directory.
+- After release approval and deployment, run `sudo bash deploy/hostinger/install-backup-timer.sh` from that checkout. It installs and enables a daily 02:00 Asia/Jakarta persistent timer. This is not supported on managed Node.js shared hosting.
+- Run `sudo systemctl start trainlive-backup.service` to generate initial evidence, then `sudo systemctl status trainlive-backup.service --no-pager` and `sudo systemctl list-timers trainlive-backup.timer --no-pager`.
+- Check the archive checksum and exercise restore-drill.sh using a private backup. Schedule encrypted offsite replication separately. Retention 14 days is a default, not regulatory certification.
+- The dashboard at /host/{classId}/system-operations is restricted to assigned platform super admins. Telemetry is per application process, includes failed/rejected transactions and probe transactions, and resets on restart. Backup status is local evidence only; a stale or unknown status requires investigation. There is no browser-triggered backup or restore.
+- Disable scheduling using `sudo systemctl disable --now trainlive-backup.timer`; do not delete archives as part of disabling the timer.
+- CI exercises synthetic backup success/failure, checksum, lock rejection, telemetry expiry and SQL authorization. Live systemd activation and recovery tests still require VPS access.
