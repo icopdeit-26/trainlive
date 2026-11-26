@@ -90,6 +90,12 @@ export async function GET() {
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.verify_certificate(text)'),'EXECUTE')
                 AND to_regprocedure('trainlive.own_certificates(uuid)') IS NOT NULL
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.own_certificates(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.attendance_approval_register(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.attendance_approval_register(uuid)'),'EXECUTE')
+                AND to_regprocedure('trainlive.submit_attendance_approval(uuid,uuid,text)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.submit_attendance_approval(uuid,uuid,text)'),'EXECUTE')
+                AND to_regprocedure('trainlive.decide_attendance_approval(uuid,uuid,text,text)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.decide_attendance_approval(uuid,uuid,text,text)'),'EXECUTE')
                 AND (NOT $1::boolean OR (
                   to_regprocedure('trainlive.lms_admin_catalog(uuid)') IS NOT NULL
                   AND to_regprocedure('trainlive.lms_learner_catalog(uuid)') IS NOT NULL
