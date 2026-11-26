@@ -15,9 +15,13 @@ export async function POST(req:Request,{params}:{params:Promise<{classId:string}
  const input=schema.safeParse(await req.json().catch(()=>null));
  if(!input.success)return NextResponse.json({error:'Invalid action'},{status:400});
  try{
-  const out=await transaction({classId:s.classId,staffId:s.staffId},async db=>
-   (await db.query('SELECT trainlive.run_item($1,$2) result',
-     [input.data.itemId,input.data.action])).rows[0].result);
+  const out=await transaction({classId:s.classId,staffId:s.staffId},async db=>{
+   const result=(await db.query('SELECT trainlive.run_item($1,$2) result',
+     [input.data.itemId,input.data.action])).rows[0].result;
+   // NOTIFY is transactional: PostgreSQL delivers only on successful commit.
+   await db.query("SELECT pg_notify('trainlive_class_invalidate', $1)",[classId]);
+   return result;
+  });
   invalidateClass(classId);
   return NextResponse.json(out,{headers:{'Cache-Control':'no-store'}});
  }catch(e){return privateError(e)}

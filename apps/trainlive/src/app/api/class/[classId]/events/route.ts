@@ -1,5 +1,6 @@
 import {guardClass} from '@/lib/api';
 import {subscribeClass} from '@/lib/live-events';
+import {ensureNotifyBridge} from '@/lib/live-notify';
 export const runtime='nodejs';
 export const dynamic='force-dynamic';
 export async function GET(req:Request,{params}:{params:Promise<{classId:string}>}){
@@ -7,6 +8,7 @@ export async function GET(req:Request,{params}:{params:Promise<{classId:string}>
  const auth=await guardClass(classId,'participant');
  if(auth.response)return auth.response;
  if(req.signal.aborted)return new Response(null,{status:499});
+ ensureNotifyBridge();
  const enc=new TextEncoder();
  let cleanup=()=>{};
  const stream=new ReadableStream<Uint8Array>({
@@ -23,7 +25,7 @@ export async function GET(req:Request,{params}:{params:Promise<{classId:string}>
    req.signal.addEventListener('abort',close,{once:true});
    if(req.signal.aborted){close();return}
    send('retry: 3000\n: connected\n\n');
-   heartbeat=setInterval(()=>send(': heartbeat\n\n'),15000);
+   heartbeat=setInterval(()=>{ensureNotifyBridge();send(': heartbeat\n\n')},15000);
    lifetime=setTimeout(close,60000);
   },
   cancel(){cleanup()}
