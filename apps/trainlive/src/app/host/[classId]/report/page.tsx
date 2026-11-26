@@ -42,6 +42,7 @@ export default function ClassReport(){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const [loginMode,setLoginMode]=useState<'checking'|'sso_login'|'sso_ready'|'manual'|'blocked'>('checking');
  const [copied,setCopied]=useState(false);
+ const [maskPii,setMaskPii]=useState(false);
  const access=loginMode==='sso_ready'||(loginMode==='manual'&&Boolean(token));
  const authHeaders=():Record<string,string>=>loginMode==='manual'&&token
   ?{Authorization:'Bearer '+token}:{};
@@ -92,12 +93,12 @@ export default function ClassReport(){
  async function exportFile(format:'csv'|'xlsx'|'pdf'){
   setBusy(true);setError('');
   try{
-   const res=await fetch('/api/class/'+classId+'/export?format='+format,
+   const res=await fetch('/api/class/'+classId+'/export?format='+format+(maskPii?'&maskPii=true':''),
     {headers:authHeaders(),cache:'no-store'});
    if(!res.ok)throw Error('Ekspor ditolak: '+res.status);
    const blob=await res.blob(),link=document.createElement('a');
    const objectUrl=URL.createObjectURL(blob);
-   link.href=objectUrl;link.download='trainlive_'+classId+'_participants.'+format;
+   link.href=objectUrl;link.download='trainlive_'+classId+'_participants'+(maskPii?'_masked':'')+'.'+format;
    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),2000);
   }catch(e){setError(e instanceof Error?e.message:'Ekspor gagal');}
   finally{setBusy(false);}
@@ -240,6 +241,7 @@ export default function ClassReport(){
 
       <div>
        <p className="rpt-action-label">Unduh hasil</p>
+       <label className="mb-2 flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600"><input type="checkbox" checked={maskPii} onChange={e=>setMaskPii(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-300"/><span>Samarkan PII (Nama &amp; Email — UU PDP)</span></label>
        <div className="grid grid-cols-3 gap-2">
         {(['csv','xlsx','pdf'] as const).map(format=>(
          <button key={format} type="button" disabled={busy||!data||!access} onClick={()=>void exportFile(format)} className="rpt-btn-outline">
