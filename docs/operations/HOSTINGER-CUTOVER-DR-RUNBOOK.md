@@ -1,7 +1,7 @@
 # TrainLive Enterprise — Hostinger KVM VPS Cutover & Disaster Recovery Runbook
 
 **Production Domain:** `https://trainlive.rtiinstitute.id`  
-**Git Source:** `serayamg/trainlive` (branch `main` after PR #8 CI green & merge)  
+**Git Source:** `icopdeit-26/trainlive` (branch `main` after PR #8 CI green & merge)  
 **Target Infrastructure:** Hostinger KVM VPS (Ubuntu 24.04 LTS + Docker Engine + Docker Compose v2 + PostgreSQL 16 + Caddy TLS)  
 **LMS Flag Policy:** `NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED=false` (kept OFF until separate PH21 LMS release gate)
 
@@ -20,7 +20,7 @@
 ## 2. First-Time VPS Provisioning (`bootstrap.sh`)
 
 ```bash
-git clone --branch main https://github.com/serayamg/trainlive.git /opt/trainlive
+git clone --branch main https://github.com/icopdeit-26/trainlive.git /opt/trainlive
 cd /opt/trainlive
 cp deploy/hostinger/hostinger.env.example deploy/hostinger/hostinger.env
 chmod 600 deploy/hostinger/hostinger.env

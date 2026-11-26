@@ -580,3 +580,26 @@ jobs:
           node tools/trainlive/test-multiclass-sim.mjs http://localhost:3342 /tmp/trainlive-multiclass-SIM.json 30
           make_classes UI --leave-scheduled
           node tools/trainlive/test-ui-multiclass.mjs http://localhost:3342 /tmp/trainlive-multiclass-UI.json 32 2
+
+      - name: M01–M05 enterprise browser core acceptance
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          umask 077
+          npm run start --prefix apps/trainlive -- -p 3345 > /tmp/trainlive-enterprise.log 2>&1 &
+          pid=$!
+          token_file="$(mktemp)"
+          trap 'kill "$pid" 2>/dev/null || true; rm -f "$token_file"' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3345/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3345/api/health | jq -e '.ready==true'
+          d="$(TZ=Asia/Makassar date +%F)"
+          node tools/trainlive/create-class.mjs "$d" ENTERPRISE-UAT > /tmp/trainlive-enterprise-class.json
+          id="$(jq -r .class_id /tmp/trainlive-enterprise-class.json)"
+          other="$(jq -r .class_id /tmp/trainlive-class-b.json)"
+          node tools/trainlive/provision-facilitator.mjs "$id" enterprise-uat@example.invalid | tail -n 1 > "$token_file"
+          node tools/trainlive/promote-admin.mjs "$id" enterprise-uat@example.invalid APPROVE-TRAINLIVE-SUPER-ADMIN
+          node tools/trainlive/test-enterprise-b01-b04.mjs http://localhost:3345 "$id" "$other" "$token_file"

@@ -12,7 +12,7 @@ export type Session =
 export function allowSyntheticStaffFixture():boolean {
  return process.env.CI==='true' &&
   process.env.TRAINLIVE_APP_ORIGIN==='https://trainlive.example.invalid' &&
-  process.env.TRAINLIVE_TRUST_PROXY!=='caddy';
+  !['caddy','hostinger'].includes(process.env.TRAINLIVE_TRUST_PROXY||'');
 }
 
 function key():Uint8Array {

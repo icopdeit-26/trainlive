@@ -1,6 +1,6 @@
 # TrainLive Enterprise — Master UAT Matrix (450 Scenarios)
 
-**Repository:** `serayamg/trainlive` (Branch: `feat/m01-m05-integration`)  
+**Repository:** `icopdeit-26/trainlive` (Branch: `feat/m01-m05-integration`)  
 **Last Updated:** 2026-11-26  
 **Execution Policy:** Scenarios are marked `PASS` ONLY when actually executed with verifiable evidence. Scenarios requiring PostgreSQL, Docker, GitHub Actions runner, or live Hostinger KVM VPS remain honestly marked `BLOCKED` until executed.
 
