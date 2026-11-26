@@ -19,7 +19,15 @@ type Data = {
     maxMs: number | null;
     overflow: number;
   };
-  backup: { status: string; checkedAt: string | null; lastSuccessAt: string | null; freshness: string };
+  backup: {
+    status: string;
+    checkedAt: string | null;
+    lastSuccessAt: string | null;
+    freshness: string;
+    encrypted?: boolean | null;
+    encryptionMode?: string;
+    offsiteSynced?: boolean | null;
+  };
 };
 
 const fmt = (v: number | null, suffix = '') => (v === null ? '—' : v.toLocaleString('id-ID') + suffix);
@@ -140,10 +148,23 @@ export default function SystemOperations() {
             </p>
           </section>
 
-          <section className="workspace-card space-y-2 p-5">
+          <section className="workspace-card space-y-3 p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-lg font-extrabold">Scheduled Backup Status (Read-Only Mount)</h2>
-              <StatusBadge status={m.backup.status === 'ok' ? 'active' : 'pending'} label={`${m.backup.status} · ${m.backup.freshness}`} />
+              <div className="flex flex-wrap gap-2">
+                <StatusBadge
+                  status={m.backup.status === 'success' && m.backup.freshness === 'recent' ? 'active' : m.backup.status === 'failure' ? 'rejected' : 'pending'}
+                  label={`${m.backup.status} · ${m.backup.freshness}`}
+                />
+                <StatusBadge
+                  status={m.backup.encrypted === true ? 'approved' : 'pending'}
+                  label={m.backup.encrypted === true ? `Encrypted (${m.backup.encryptionMode ?? 'age'})` : 'Enkripsi: belum aktif / unknown'}
+                />
+                <StatusBadge
+                  status={m.backup.offsiteSynced === true ? 'approved' : 'pending'}
+                  label={m.backup.offsiteSynced === true ? 'Offsite Synced' : 'Offsite: belum tersinkron'}
+                />
+              </div>
             </div>
             <p className="text-sm">Terakhir diperiksa: <strong>{time(m.backup.checkedAt)}</strong></p>
             <p className="text-sm">Terakhir berhasil: <strong>{time(m.backup.lastSuccessAt)}</strong></p>
