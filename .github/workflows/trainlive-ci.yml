@@ -57,27 +57,15 @@ jobs:
         run: node tools/trainlive/validate-seed.mjs
       - name: Apply database migrations
         run: |
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/001_core.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/002_rls.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/003_runtime.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/004_worksheets.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/005_observer_audit.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/006_join_throttle.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/007_staff_oidc.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/008_production_preflight.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/009_join_throttle_multiclass.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/010_admin_class_create.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/011_class_lifecycle.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/012_class_close_guard.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/013_super_admin_sso_entry.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/014_latest_content_and_capacity.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/015_class_branding.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/016_lms_catalog.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/017_lms_learning.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/018_trainer_training_theme.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/019_admin_local_2fa.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/020_enterprise_role_catalog.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/021_enterprise_role_workspace.sql
+          set -euo pipefail
+          export LC_ALL=C
+          shopt -s nullglob
+          migrations=(db/migrations/[0-9][0-9][0-9]_*.sql)
+          test "${#migrations[@]}" -ge 29
+          for migration in "${migrations[@]}"; do
+            echo "Applying $migration"
+            psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f "$migration"
+          done
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/12_enterprise_role_catalog.sql
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -v app_password=trainlive_ci_web_only -f deploy/hostinger/create-runtime-role.sql
       - name: Real-PostgreSQL RLS isolation tests
@@ -124,6 +112,25 @@ jobs:
           test "$(jq -r '.class_id' /tmp/trainlive-class-a.json)" != "$(jq -r '.class_id' /tmp/trainlive-class-b.json)"
       - name: Enterprise workspace authorization and assignment lifecycle
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/13_enterprise_workspace.sql
+      - name: Enterprise class flow and M01–M05 database security tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          shopt -s nullglob
+          tests=(db/tests/[0-9][0-9]_*.sql)
+          count=0
+          for test_file in "${tests[@]}"; do
+            number="$(basename "$test_file" | cut -c1-2)"
+            if (( 10#$number >= 14 )); then
+              echo "Running $test_file"
+              psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f "$test_file"
+              count=$((count+1))
+            fi
+          done
+          test "$count" -ge 6
+          echo "PASS: $count enterprise SQL test files"
+
       - name: Staff OIDC binding, MFA-authorized class mapping and cross-class rejection
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/04_staff_oidc.sql
       - name: Super Admin SSO route cannot grant access to unauthorized identities
