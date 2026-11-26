@@ -82,6 +82,8 @@ export async function GET() {
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.enterprise_training_report(uuid,date,date,uuid)'),'EXECUTE')
                 AND to_regprocedure('trainlive.enterprise_governance_overview(uuid,date,date)') IS NOT NULL
                 AND has_function_privilege(current_user,to_regprocedure('trainlive.enterprise_governance_overview(uuid,date,date)'),'EXECUTE')
+                AND to_regprocedure('trainlive.authorize_system_operations(uuid)') IS NOT NULL
+                AND has_function_privilege(current_user,to_regprocedure('trainlive.authorize_system_operations(uuid)'),'EXECUTE')
                 AND (NOT $1::boolean OR (
                   to_regprocedure('trainlive.lms_admin_catalog(uuid)') IS NOT NULL
                   AND to_regprocedure('trainlive.lms_learner_catalog(uuid)') IS NOT NULL
