@@ -1,6 +1,6 @@
 # TrainLive — Hostinger self-hosted
 
-Canonical repository: https://github.com/serayamg/trainlive (main).
+Canonical repository: https://github.com/icopdeit-26/trainlive (main).
 Production target: https://trainlive.rtiinstitute.id (Hostinger KVM VPS only; live status must be verified).
 
 Use [Hostinger deployment runbook](deploy/hostinger/README.md) for Docker Compose, private PostgreSQL 16, Caddy HTTPS, local administrator password + TOTP 2FA, migrations, backups and release checks. No external database or identity provider is required for standalone administrator authentication. External OIDC remains optional for staff workflows that require it.

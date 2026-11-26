@@ -77,7 +77,7 @@ DNS A record unchanged; add a dedicated `trainlive` record.
 ## 1. Clone and provision secrets
 
 ```bash
-git clone https://github.com/serayamg/trainlive.git
+git clone https://github.com/icopdeit-26/trainlive.git
 cd trainlive
 cp deploy/hostinger/hostinger.env.example deploy/hostinger/hostinger.env
 chmod 600 deploy/hostinger/hostinger.env

@@ -55,6 +55,8 @@ jobs:
           persist-credentials: false
       - name: Check seed fidelity and shape
         run: node tools/trainlive/validate-seed.mjs
+      - name: Install database tooling
+        run: npm install --prefix tools/trainlive --no-audit --no-fund
       - name: Apply database migrations
         run: |
           set -euo pipefail
@@ -66,10 +68,8 @@ jobs:
             matches=(db/migrations/"${n}"_*.sql)
             test "${#matches[@]}" -eq 1 || { echo "Missing or duplicate migration: $n"; exit 1; }
           done
-          for migration in "${migrations[@]}"; do
-            echo "Applying $migration"
-            psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f "$migration"
-          done
+          node tools/trainlive/db-setup.mjs migrate
+          node tools/trainlive/db-setup.mjs status
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/12_enterprise_role_catalog.sql
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -v app_password=trainlive_ci_web_only -f deploy/hostinger/create-runtime-role.sql
       - name: Real-PostgreSQL RLS isolation tests
@@ -80,16 +80,13 @@ jobs:
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/03_join_throttle.sql
       - name: Shared office IP and per-class join limiter
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/06_join_throttle_multiclass.sql
-      - name: Install database tooling
-        run: npm install --prefix tools/trainlive --no-audit --no-fund
       - name: Seed v1 and v2 twice (idempotency and immutability)
         run: |
           node tools/trainlive/seed.mjs
           node tools/trainlive/seed.mjs
-      - name: db-setup runner baseline, status and runtime preflight
+      - name: db-setup runner idempotency, status and runtime preflight
         run: |
-          last="$(basename "$(ls db/migrations/0*.sql | tail -n 1)" | cut -c1-3)"
-          node tools/trainlive/db-setup.mjs migrate --baseline-through="$last"
+          node tools/trainlive/db-setup.mjs migrate
           node tools/trainlive/db-setup.mjs status
           node tools/trainlive/db-setup.mjs verify
           # The migration owner must never pass the runtime preflight.

@@ -85,9 +85,15 @@ export async function POST(req:Request,{params}:{params:Promise<{classId:string}
     const reason=checkData(ws,data,time.max_target);
     if(reason)return NextResponse.json({error:reason},{status:400});
    }
-   const saved=(await db.query(
-    "INSERT INTO trainlive.worksheet_submission(class_id,class_worksheet_id,participant_id,data_json,status,submitted_at) VALUES($1,$2,$3,$4,$5,CASE WHEN $5='submitted' THEN now() ELSE NULL END) ON CONFLICT(class_id,class_worksheet_id,participant_id) DO UPDATE SET data_json=EXCLUDED.data_json,status=EXCLUDED.status,submitted_at=EXCLUDED.submitted_at WHERE trainlive.worksheet_submission.status='draft' RETURNING id,status",
-    [s.classId,worksheetId,s.participantId,dataString,submit?'submitted':'draft'])).rows[0];
+   // INSERT DO NOTHING avoids the UPDATE RLS USING check on a locked row.
+   // A separate conditional UPDATE observes the winning concurrent transaction.
+   const values=[s.classId,worksheetId,s.participantId,dataString,submit?'submitted':'draft'];
+   let saved=(await db.query(
+    "INSERT INTO trainlive.worksheet_submission(class_id,class_worksheet_id,participant_id,data_json,status,submitted_at) VALUES($1,$2,$3,$4,$5,CASE WHEN $5='submitted' THEN now() ELSE NULL END) ON CONFLICT(class_id,class_worksheet_id,participant_id) DO NOTHING RETURNING id,status",
+    values)).rows[0];
+   if(!saved) saved=(await db.query(
+    "UPDATE trainlive.worksheet_submission SET data_json=$4,status=$5,submitted_at=CASE WHEN $5='submitted' THEN now() ELSE NULL END WHERE class_id=$1 AND class_worksheet_id=$2 AND participant_id=$3 AND status='draft' RETURNING id,status",
+    values)).rows[0];
    if(!saved)return NextResponse.json({error:'Worksheet sudah disubmit dan terkunci.'},{status:409});
    const point=submit?(await db.query('SELECT trainlive.award_worksheet($1) awarded',[worksheetId])).rows[0].awarded:false;
    return NextResponse.json({saved:true,status:saved.status,pointsAwarded:point?20:0});
