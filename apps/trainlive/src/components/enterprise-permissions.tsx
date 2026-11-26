@@ -7,6 +7,6 @@ export function useEnterprisePermissions(classId:string){
 }
 export function EnterpriseNavigation({classId}:{classId:string}){
  const {has}=useEnterprisePermissions(classId);
- const links=[['dashboard.read','executive','Executive Dashboard'],['tenant.read','tenant','Tenant Management'],['organization.read','organization','Organization Management'],['employee.read','employees','User Management'],['role.read','enterprise','Enterprise Workspace'],['permission.read','permission-matrix','Permission Matrix']];
+ const links=[['dashboard.read','executive','Executive Dashboard'],['tenant.read','tenant','Tenant Management'],['organization.read','organization','Organization Management'],['employee.read','employees','User Management'],['role.read','enterprise','Enterprise Workspace'],['permission.read','permission-matrix','Permission Matrix'],['program.read','programs','Program Management']];
  return <nav aria-label="Enterprise modules" className="flex flex-wrap gap-2">{links.filter(([p])=>has(p)).map(([p,path,label])=><a key={p} className="rounded border px-3 py-2 text-sm font-medium" href={'/host/'+encodeURIComponent(classId)+'/'+path}>{label}</a>)}</nav>
 }
