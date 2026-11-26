@@ -1,7 +1,7 @@
 import {NextResponse} from 'next/server';
 import {guardClass,privateError} from '@/lib/api';
 import {transaction} from '@/lib/db';
-import {transactionTelemetry} from '@/lib/operations-telemetry';
+import {transactionTelemetry,poolWaitTelemetry} from '@/lib/operations-telemetry';
 import {backupStatus} from '@/lib/operations-backup';
 import {performance} from 'node:perf_hooks';
 export const runtime='nodejs';
@@ -19,6 +19,6 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
  return (await db.query('SELECT trainlive.production_preflight() AS result')).rows[0].result;
  });
  const memory=process.memoryUsage();
- return NextResponse.json({classId,asOf:new Date().toISOString(),database:{connected:true,probeMs:Math.round(performance.now()-start),preflightReady:preflight?.ready===true},process:{uptimeSec:Math.floor(process.uptime()),rssMiB:Math.round(memory.rss/1048576),heapUsedMiB:Math.round(memory.heapUsed/1048576)},telemetry:transactionTelemetry(),backup:await backupStatus()},{headers:{'Cache-Control':'private, no-store'}});
+ return NextResponse.json({classId,asOf:new Date().toISOString(),database:{connected:true,probeMs:Math.round(performance.now()-start),preflightReady:preflight?.ready===true},process:{uptimeSec:Math.floor(process.uptime()),rssMiB:Math.round(memory.rss/1048576),heapUsedMiB:Math.round(memory.heapUsed/1048576)},telemetry:transactionTelemetry(),poolWait:poolWaitTelemetry(),backup:await backupStatus()},{headers:{'Cache-Control':'private, no-store'}});
  }catch(e){return privateError(e)}
 }

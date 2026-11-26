@@ -1,6 +1,6 @@
 import { Pool, type PoolClient } from 'pg';
 import { runtimePoolConfig } from './db-config';
-import {recordTransaction} from './operations-telemetry';
+import {recordTransaction,recordPoolWait} from './operations-telemetry';
 import {performance} from 'node:perf_hooks';
 
 type Claims = { classId:string; participantId?:string; staffId?:string };
@@ -18,7 +18,9 @@ export async function transaction<T>(claims:Claims|null, fn:(c:PoolClient)=>Prom
  let client:PoolClient|undefined;
  let failed=true;
  try {
-  client=await getPool().connect();
+  const poolStart=performance.now();
+  try {client=await getPool().connect();recordPoolWait(performance.now()-poolStart,false);}
+  catch(err){recordPoolWait(performance.now()-poolStart,true);throw err;}
   await client.query('BEGIN');
   await client.query('SET LOCAL ROLE trainlive_app');
   if (claims) {

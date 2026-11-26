@@ -1,0 +1,2 @@
+# WP05 database profiling
+Pool acquisition time and failure counts are measured separately from transaction duration, with bounded 60-minute process-local histograms. Existing authorized system operations endpoint exposes aggregate poolWait only; no SQL text, identifiers or credentials. RLS, SET LOCAL ROLE, claim setup and commit/rollback unchanged. Unit tests added. CI and hosted profiling pending. Do not tune pool size or declare p95 <=300 ms until representative measurements. LMS OFF; no merge/deploy.

@@ -21,3 +21,24 @@ export function transactionTelemetry(now=Date.now()){
  if(count){for(let i=0;i<histogram.length;i++){cumulative+=histogram[i];if(cumulative>=Math.ceil(count*.95)){p95UpperMs=limits[i]??null;break}}}
  return {scope:'process' as const,windowMinutes:60,startedAt:new Date(state.startedAt).toISOString(),transactions:count,failed,averageMs:count?Math.round(sum/count):null,p95UpperMs,maxMs:count?Math.round(Math.max(...buckets.map(b=>b.maxMs))):null,overflow:histogram[limits.length]};
 }
+
+ // Separate bounded pool-acquisition histogram. No queries, credentials or tenant identifiers.
+ type PoolBucket={minute:number;count:number;failed:number;sumMs:number;histogram:number[]};
+ const poolGlobal=globalThis as unknown as {trainlivePoolTelemetry?:PoolBucket[]};
+ const poolBuckets=poolGlobal.trainlivePoolTelemetry??(poolGlobal.trainlivePoolTelemetry=[]);
+ export function recordPoolWait(ms:number,failed:boolean,now=Date.now()){
+  if(!Number.isFinite(ms)||ms<0||!Number.isFinite(now))return;
+  const minute=Math.floor(now/60000);
+  for(let i=poolBuckets.length-1;i>=0;i--)if(poolBuckets[i].minute<=minute-60||poolBuckets[i].minute>minute)poolBuckets.splice(i,1);
+  let b=poolBuckets.find(x=>x.minute===minute);
+  if(!b){b={minute,count:0,failed:0,sumMs:0,histogram:Array(limits.length+1).fill(0)};poolBuckets.push(b)}
+  b.count++;b.failed+=Number(failed);b.sumMs+=ms;
+  const i=limits.findIndex(x=>ms<=x);b.histogram[i<0?limits.length:i]++;
+ }
+ export function poolWaitTelemetry(now=Date.now()){
+  const minute=Math.floor(now/60000),bs=poolBuckets.filter(b=>b.minute>minute-60&&b.minute<=minute);
+  const count=bs.reduce((n,b)=>n+b.count,0),failed=bs.reduce((n,b)=>n+b.failed,0);
+  let cumulative=0,p95UpperMs:number|null=null;
+  for(let i=0;count&&i<=limits.length;i++){cumulative+=bs.reduce((n,b)=>n+b.histogram[i],0);if(cumulative>=Math.ceil(count*.95)){p95UpperMs=limits[i]??null;break}}
+  return {scope:'process' as const,windowMinutes:60,count,failed,averageMs:count?Math.round(bs.reduce((n,b)=>n+b.sumMs,0)/count):null,p95UpperMs};
+ }

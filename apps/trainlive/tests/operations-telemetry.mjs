@@ -22,3 +22,9 @@ assert.equal(m.failed,0);
 assert.equal(m.scope,'process');
 assert.deepEqual(Object.keys(m).sort(),['averageMs','failed','maxMs','overflow','p95UpperMs','scope','startedAt','transactions','windowMinutes'].sort());
 console.log('PASS: bounded transaction telemetry, failure counts, percentile overflow, expiry and sanitized shape');
+
+const {recordPoolWait,poolWaitTelemetry}=await import('../src/lib/operations-telemetry.ts');
+recordPoolWait(5,false,now);recordPoolWait(100,true,now);recordPoolWait(-1,false,now);
+assert.deepEqual(poolWaitTelemetry(now),{scope:'process',windowMinutes:60,count:2,failed:1,averageMs:53,p95UpperMs:100});
+assert.equal(poolWaitTelemetry(now+61*60000).count,0);
+console.log('PASS: bounded pool acquisition telemetry, failure and expiry');
