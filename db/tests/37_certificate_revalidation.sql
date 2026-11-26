@@ -17,6 +17,12 @@ BEGIN
  SELECT c,i.id,learner,jsonb_build_object('answers',(SELECT jsonb_agg(q.value->>'correct' ORDER BY q.ordinality) FROM jsonb_array_elements(i.payload->'questions') WITH ORDINALITY q(value,ordinality))) FROM trainlive.class_item i WHERE i.id=post_id;
  EXECUTE 'SET LOCAL ROLE trainlive_app';
  PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',requester::text,true);
+ PERFORM trainlive.submit_attendance_approval(c,learner,'CI formal attendance evidence');
+ PERFORM trainlive.submit_attendance_approval(c,unqualified,'CI formal attendance evidence');
+ PERFORM set_config('trainlive.staff_id',approver::text,true);
+ PERFORM trainlive.decide_attendance_approval(c,learner,'approved','CI independent attendance confirmation');
+ PERFORM trainlive.decide_attendance_approval(c,unqualified,'approved','CI independent attendance confirmation');
+ PERFORM set_config('trainlive.staff_id',requester::text,true);
  BEGIN PERFORM trainlive.request_completion_certificate(c,unqualified,'CI verified attendance record'); RAISE EXCEPTION 'missing score accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  BEGIN PERFORM trainlive.request_completion_certificate(c,learner,'short'); RAISE EXCEPTION 'missing evidence accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  cert:=trainlive.request_completion_certificate(c,learner,'CI verified attendance record');
