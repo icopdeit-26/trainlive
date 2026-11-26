@@ -7,10 +7,13 @@ export const dynamic='force-dynamic';
 type Context={params:Promise<{classId:string}>};
 const headers={'Cache-Control':'private, no-store'};
 const schema=z.object({proposalId:z.string().uuid(),action:z.enum(['approved','rejected']),note:z.string().trim().min(10).max(1000)}).strict();
-export async function GET(_req:Request,{params}:Context){
+export async function GET(req:Request,{params}:Context){
  const {classId}=await params;const auth=await guardClass(classId,'staff');if(auth.response)return auth.response;
  const s=auth.session;if(s?.kind!=='staff')return NextResponse.json({error:'forbidden'},{status:403,headers});
- try{const result=await transaction({classId,staffId:s.staffId},async db=>(await db.query('SELECT trainlive.privacy_retention_register($1) AS result',[classId])).rows[0].result);return NextResponse.json(result,{headers})}catch(e){return privateError(e)}
+ const q=new URL(req.url).searchParams;
+ const paging=z.object({page:z.coerce.number().int().min(1).max(1000000),size:z.coerce.number().int().min(1).max(100)}).safeParse({page:q.get('page')??'1',size:q.get('size')??'25'});
+ if(!paging.success)return NextResponse.json({error:'invalid pagination'},{status:400,headers});
+ try{const result=await transaction({classId,staffId:s.staffId},async db=>(await db.query('SELECT trainlive.privacy_retention_register_page($1,$2,$3) AS result',[classId,paging.data.page,paging.data.size])).rows[0].result);return NextResponse.json(result,{headers})}catch(e){return privateError(e)}
 }
 export async function POST(req:Request,{params}:Context){
  const denied=requireSameOrigin(req);if(denied)return denied;
