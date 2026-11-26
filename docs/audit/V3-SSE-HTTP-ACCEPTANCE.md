@@ -1,0 +1,2 @@
+# WP07 SSE HTTP acceptance
+Adds authenticated participant stream connection, anonymous and cross-class 403 checks, post-action invalidation receipt, and observed end-to-end action-to-event latency in existing 25-browser synthetic CI test. Uses existing participant cookie; no credentials logged. 10-second bounded test; 1-second SLA reported separately and not asserted as achieved. Single subscriber measurement is not 600-user broadcast certification. CI pending. No merge/deploy, LMS OFF.

@@ -94,10 +94,35 @@ try{
  const question=view.items.find(x=>x.item_key==='SC1');
  assert.ok(question,'Canonical SC1 question missing');
  assert.equal(question.state,'idle');
- await staffApi('/api/class/'+classId+'/action',{
-  method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({itemId:question.id,action:'open'})
- });
+ // Verify SSE independently of UI polling, using the existing synthetic cookie.
+ const cookies=await contexts[0].cookies(baseUrl);
+ const session=cookies.find(c=>c.name==='tl_'+classId.replace(/-/g,'').toLowerCase());
+ assert.ok(session,'participant cookie missing');
+ const cookie=session.name+'='+session.value;
+ const endpoint='/api/class/'+classId+'/events';
+ const noSession=await fetch(baseUrl+endpoint);assert.equal(noSession.status,403);
+ const foreign=await fetch(baseUrl+'/api/class/'+otherClassId+'/events',{headers:{cookie}});assert.equal(foreign.status,403);
+ const ac=new AbortController();
+ const timeout=setTimeout(()=>ac.abort(),10000);
+ let reader;
+ try{
+  const stream=await fetch(baseUrl+endpoint,{headers:{cookie},signal:ac.signal});
+  assert.equal(stream.status,200);assert.match(stream.headers.get('content-type')||'',/text\/event-stream/);
+  reader=stream.body.getReader();
+  const decoder=new TextDecoder();
+  let buf='';
+  const waitFor=async marker=>{while(!buf.includes(marker)){const chunk=await reader.read();assert.equal(chunk.done,false,'SSE stream closed before marker');buf+=decoder.decode(chunk.value,{stream:true});assert.ok(buf.length<4096,'unexpected SSE payload');}buf='';};
+  await waitFor(': connected');
+  const started=performance.now();
+  await staffApi('/api/class/'+classId+'/action',{
+   method:'POST',headers:{'Content-Type':'application/json'},
+   body:JSON.stringify({itemId:question.id,action:'open'})
+  });
+  await waitFor('event: invalidate\ndata: refresh');
+  const elapsed=Math.round(performance.now()-started);
+  console.log('SSE_HTTP_EVIDENCE '+JSON.stringify({scope:'synthetic single subscriber; includes action transaction',unauthenticated:403,crossClass:403,eventReceived:true,elapsedMs:elapsed,targetMs:1000,met:elapsed<=1000}));
+ }finally{clearTimeout(timeout);ac.abort();if(reader)await reader.cancel().catch(()=>{});}
+
  await requireAll(pages.map(async(page)=>{
   await page.getByRole('heading',{name:'Script Clinic 1 / 2'}).waitFor({timeout:35000});
   assert.equal(await page.getByText(/Kunci:/).count(),0,'Answer leaked while question open');
