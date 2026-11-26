@@ -551,6 +551,32 @@ jobs:
           node tools/trainlive/test-browser-uat.mjs http://localhost:3340 \
             "$class_id" "$join_code" /tmp/trainlive-browser-staff-token "$other_id"
 
+      - name: Distributed SSE acceptance across two application processes
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          umask 077
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3356 > /tmp/trainlive-notify-a.log 2>&1 &
+          a=$!
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3357 > /tmp/trainlive-notify-b.log 2>&1 &
+          b=$!
+          token_file="$(mktemp)"
+          trap 'kill "$a" "$b" 2>/dev/null || true; rm -f "$token_file"' EXIT
+          for port in 3356 3357; do
+            for i in $(seq 1 60); do
+              if curl -fsS http://localhost:$port/api/health >/dev/null; then break; fi
+              sleep 1
+            done
+            curl -fsS http://localhost:$port/api/health | jq -e '.ready==true'
+          done
+          d="$(TZ=Asia/Makassar date +%F)"
+          fixture="$(node tools/trainlive/create-class.mjs "$d" DISTRIBUTED-SSE)"
+          class_id="$(jq -r '.class_id' <<<"$fixture")"
+          join_code="$(jq -r '.join_code' <<<"$fixture")"
+          node tools/trainlive/provision-facilitator.mjs "$class_id" distributed-sse@example.invalid | tail -n 1 > "$token_file"
+          node tools/trainlive/test-distributed-sse.mjs http://localhost:3356 http://localhost:3357 "$class_id" "$join_code" "$token_file"
+
       - name: 3 parallel classes x 30+ participants — full session API simulation and browser UAT
         shell: bash
         timeout-minutes: 20

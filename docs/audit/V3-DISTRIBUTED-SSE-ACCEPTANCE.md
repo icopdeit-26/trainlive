@@ -1,0 +1,2 @@
+# WP07 distributed SSE acceptance
+Listener readiness awaited before SSE handshake; concurrent connection attempts share one promise, and transport header indicates actual readiness. CI starts two distinct Next processes on ports 3356/3357 sharing disposable PostgreSQL, opens an activity on A and verifies receipt on B. Test reports latency including action transaction; target is not yet certified. Previous single subscriber evidence 25ms, API p95 1448ms at 600 (run 45866384047). No production deployment; LMS OFF.

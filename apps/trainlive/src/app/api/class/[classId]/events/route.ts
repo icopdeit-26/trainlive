@@ -8,7 +8,8 @@ export async function GET(req:Request,{params}:{params:Promise<{classId:string}>
  const auth=await guardClass(classId,'participant');
  if(auth.response)return auth.response;
  if(req.signal.aborted)return new Response(null,{status:499});
- ensureNotifyBridge();
+ const distributed=await ensureNotifyBridge();
+ if(req.signal.aborted)return new Response(null,{status:499});
  const enc=new TextEncoder();
  let cleanup=()=>{};
  const stream=new ReadableStream<Uint8Array>({
@@ -30,5 +31,5 @@ export async function GET(req:Request,{params}:{params:Promise<{classId:string}>
   },
   cancel(){cleanup()}
  });
- return new Response(stream,{headers:{'Content-Type':'text/event-stream','Cache-Control':'private, no-store, no-transform','X-Accel-Buffering':'no'}});
+ return new Response(stream,{headers:{'Content-Type':'text/event-stream','Cache-Control':'private, no-store, no-transform','X-Accel-Buffering':'no','X-TrainLive-Event-Transport':distributed?'postgres-notify':'local-fallback'}});
 }
