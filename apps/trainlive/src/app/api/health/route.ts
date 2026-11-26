@@ -44,6 +44,10 @@ export async function GET() {
                 AND to_regprocedure('trainlive.lock_live_class_for_response()') IS NOT NULL
                 AND to_regprocedure('trainlive.public_class_branding(text)') IS NOT NULL
                 AND to_regprocedure('trainlive.admin_update_class_branding(uuid,text,text)') IS NOT NULL
+                AND to_regprocedure('trainlive.enterprise_workspace(uuid)') IS NOT NULL
+                AND to_regprocedure('trainlive.enterprise_change_assignment(uuid,uuid,text,text)') IS NOT NULL
+                AND to_regprocedure('trainlive.class_flow_config(uuid)') IS NOT NULL
+                AND to_regprocedure('trainlive.save_class_flow(uuid,jsonb)') IS NOT NULL
                 AND (NOT $1::boolean OR (
                   to_regprocedure('trainlive.lms_admin_catalog(uuid)') IS NOT NULL
                   AND to_regprocedure('trainlive.lms_learner_catalog(uuid)') IS NOT NULL
