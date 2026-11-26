@@ -209,27 +209,43 @@ export default function ClassPage(){
  },[id]);
 
  useEffect(()=>{
-  let cancelled=false;
+  let cancelled=false,running=false;
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  let leaderAt=0;
+  const controller=new AbortController();
+  const schedule=()=>{
+   if(!cancelled)timer=setTimeout(refresh,document.visibilityState==='visible'?3000:15000);
+  };
   const refresh=async()=>{
+   if(cancelled||running)return;
+   running=true;
    try{
-    const [a,b]=await Promise.all([
-     fetch('/api/class/'+id+'/items',{cache:'no-store'}),
-     fetch('/api/class/'+id+'/leaderboard',{cache:'no-store'})
-    ]);
+    const now=Date.now();
+    const getLeader=now-leaderAt>=12000;
+    const a=await fetch('/api/class/'+id+'/items',{cache:'no-store',signal:controller.signal});
     if(a.status===403)throw new Error('Sesi kelas tidak berlaku. Silakan bergabung kembali dengan kode kelas.');
     if(!a.ok)throw new Error('Belum dapat mengambil aktivitas kelas.');
-    const x=await a.json(),y=b.ok?await b.json():{top:[]};
+    const x=await a.json();
     if(!cancelled){
-     setItems(x.items);setLeader(y.top||[]);
+     setItems(x.items);
      if(x.branding)setBranding(x.branding);
      if(x.participant)setParticipant(x.participant);
      setLoading(false);setError('');
     }
+    if(getLeader){
+     try{
+      const b=await fetch('/api/class/'+id+'/leaderboard',{cache:'no-store',signal:controller.signal});
+      if(b.ok){const y=await b.json();if(!cancelled){setLeader(y.top||[]);leaderAt=Date.now();}}
+     }catch{/* Leaderboard failure must not erase activity state. */}
+    }
    }catch(e){if(!cancelled){setError(e instanceof Error?e.message:'Gagal memuat kelas');setLoading(false);}}
+   finally{running=false;schedule();}
   };
-  refresh();
-  const update=setInterval(refresh,3000),tick=setInterval(()=>setNow(Date.now()),1000);
-  return()=>{cancelled=true;clearInterval(update);clearInterval(tick)};
+  const onVisible=()=>{if(document.visibilityState==='visible'&&!running){clearTimeout(timer);leaderAt=0;void refresh();}};
+  document.addEventListener('visibilitychange',onVisible);
+  void refresh();
+  const tick=setInterval(()=>setNow(Date.now()),1000);
+  return()=>{cancelled=true;controller.abort();clearTimeout(timer);clearInterval(tick);document.removeEventListener('visibilitychange',onVisible)};
  },[id,reloadKey]);
 
  const opened=items.filter(x=>x.state==='open').sort((a,b)=>b.order_no-a.order_no)[0];
