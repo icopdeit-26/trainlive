@@ -1,5 +1,7 @@
 import { Pool, type PoolClient } from 'pg';
 import { runtimePoolConfig } from './db-config';
+import {recordTransaction} from './operations-telemetry';
+import {performance} from 'node:perf_hooks';
 
 type Claims = { classId:string; participantId?:string; staffId?:string };
 const globalForPg = globalThis as unknown as { trainlivePg?:Pool };
@@ -12,8 +14,11 @@ function getPool() {
  return globalForPg.trainlivePg = pool;
 }
 export async function transaction<T>(claims:Claims|null, fn:(c:PoolClient)=>Promise<T>):Promise<T> {
- const client=await getPool().connect();
+ const started=performance.now();
+ let client:PoolClient|undefined;
+ let failed=true;
  try {
+  client=await getPool().connect();
   await client.query('BEGIN');
   await client.query('SET LOCAL ROLE trainlive_app');
   if (claims) {
@@ -25,9 +30,10 @@ export async function transaction<T>(claims:Claims|null, fn:(c:PoolClient)=>Prom
   }
   const result=await fn(client);
   await client.query('COMMIT');
+  failed=false;
   return result;
  } catch(err) {
-  await client.query('ROLLBACK').catch(()=>{});
+  if(client)await client.query('ROLLBACK').catch(()=>{});
   throw err;
- } finally {client.release();}
+ } finally {client?.release();recordTransaction(performance.now()-started,failed);}
 }
