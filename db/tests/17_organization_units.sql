@@ -1,0 +1,34 @@
+BEGIN;
+DO $$
+DECLARE c uuid; a uuid; b uuid; org uuid; foreign_org uuid; foreign_unit uuid; root_id uuid; child_id uuid; result jsonb;
+BEGIN
+ SELECT id INTO c FROM trainlive.class_session WHERE batch_no='A' ORDER BY created_at DESC LIMIT 1;
+ IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ SELECT p.organization_id INTO org FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.id=c;
+ INSERT INTO trainlive.organization(name,slug) VALUES('M03 Other Tenant','m03-other-tenant-ci') RETURNING id INTO foreign_org;
+ INSERT INTO trainlive.organization_unit(organization_id,code,name,kind) VALUES(foreign_org,'M03-FOREIGN','Other tenant unit','division') RETURNING id INTO foreign_unit;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('m03-ci-admin@example.invalid','M03 Admin',true) RETURNING id INTO a;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m03-ci-observer@example.invalid','M03 Observer') RETURNING id INTO b;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,a,'facilitator'),(c,b,'observer');
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',a::text,true);
+ root_id:=trainlive.save_organization_unit(c,NULL,NULL,'M03-ROOT','Risk Division','division',true);
+ child_id:=trainlive.save_organization_unit(c,NULL,root_id,'M03-CHILD','Risk Department','department',true);
+ result:=trainlive.organization_units(c);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'units') x WHERE x->>'id'=child_id::text AND x->>'parentId'=root_id::text) THEN RAISE EXCEPTION 'hierarchy missing'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(result->'units') x WHERE x->>'id'=foreign_unit::text) THEN RAISE EXCEPTION 'foreign unit exposed'; END IF;
+ BEGIN PERFORM trainlive.save_organization_unit(c,root_id,child_id,'M03-ROOT','Risk Division','division',true); RAISE EXCEPTION 'cycle allowed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.save_organization_unit(c,root_id,root_id,'M03-ROOT','Risk Division','division',true); RAISE EXCEPTION 'self parent allowed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.save_organization_unit(c,root_id,NULL,'M03-ROOT','Risk Division','division',false); RAISE EXCEPTION 'active child orphaned'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.save_organization_unit(c,NULL,foreign_unit,'M03-BAD','Foreign parent','team',true); RAISE EXCEPTION 'cross tenant parent allowed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.save_organization_unit(c,foreign_unit,NULL,'M03-FOREIGN','Changed','division',true); RAISE EXCEPTION 'foreign write allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.save_organization_unit(c,NULL,NULL,'M03-ROOT','Duplicate','division',true); RAISE EXCEPTION 'duplicate accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ BEGIN PERFORM trainlive.organization_units(gen_random_uuid()); RAISE EXCEPTION 'cross class access allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',b::text,true);
+ BEGIN PERFORM trainlive.organization_units(c); RAISE EXCEPTION 'observer read allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.save_organization_unit(c,NULL,NULL,'M03-BAD','Forbidden','team',true); RAISE EXCEPTION 'observer write allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM count(*) FROM trainlive.organization_unit; RAISE EXCEPTION 'direct table read allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ IF NOT EXISTS(SELECT 1 FROM trainlive.audit_log WHERE actor_id=a AND target=child_id::text AND action='organization.unit.create') THEN RAISE EXCEPTION 'missing audit'; END IF;
+END $$;
+ROLLBACK;
