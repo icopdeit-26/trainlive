@@ -515,6 +515,7 @@ export default function ClassPage(){
 
     {/* Shortcuts Row */}
     <div className={'pc-shortcuts'+(LMS_ENABLED?' has-lms':'')}>
+     <a href={'/class/'+id+'/my-certificates'} className="participant-shortcut participant-worksheet !min-h-[72px] !rounded-2xl !px-4 !py-3.5">Sertifikat Saya</a>
      <button type="button" onClick={toggleAlerts}
       className={'participant-shortcut participant-alert !min-h-[72px] !rounded-2xl !px-4 !py-3.5 '+(alerts?'is-enabled':'')}
       aria-pressed={alerts} aria-label={alerts?'Matikan pengingat kuis':'Aktifkan pengingat kuis'}>
