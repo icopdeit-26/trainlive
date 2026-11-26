@@ -60,9 +60,14 @@ jobs:
             echo "FAIL: dedicated admin login page missing; HTTP ${login_status}" >&2
             exit 1
           fi
-          if ! grep -q '/api/auth/staff/start?role=admin' "$login_body"; then
-            echo 'FAIL: SSO admin login action is absent; do not release' >&2
-            exit 1
+          if [[ "$TARGET" == hostinger ]]; then
+            if ! grep -q 'data-auth-mode="local-totp"' "$login_body"; then
+              echo 'FAIL: Hostinger local TOTP login entry is absent; do not release' >&2
+              exit 1
+            fi
+            grep -q 'id="admin-email"' "$login_body" && grep -q 'id="admin-password"' "$login_body" || exit 1
+          else
+            grep -q '/api/auth/staff/start?role=admin' "$login_body" || exit 1
           fi
-          echo 'PASS: Admin login page exposes SSO route'
+          echo 'PASS: target administrator login entry is rendered'
           echo 'NOTE: This read-only smoke does NOT prove actual MFA sign-in, user authorization, Hostinger SSH, or 25-user UAT.'

@@ -7,7 +7,7 @@ type Step =
   | { kind: 'verify'; email: string; displayName: string }
   | { kind: 'enroll'; email: string; displayName: string; qrDataUrl: string; manualKey: string };
 
-export default function AdminLoginForm({ oidcConfigured }: { oidcConfigured: boolean }) {
+export default function AdminLoginForm({ oidcConfigured, localEnabled }: { oidcConfigured: boolean; localEnabled: boolean }) {
   const [step, setStep] = useState<Step>({ kind: 'credentials' });
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -219,7 +219,7 @@ export default function AdminLoginForm({ oidcConfigured }: { oidcConfigured: boo
 
   return (
     <div className="mt-6">
-      <form onSubmit={submitCredentials} className="space-y-3.5">
+      {localEnabled && <form data-auth-mode="local-totp" onSubmit={submitCredentials} className="space-y-3.5">
         <div>
           <label htmlFor="admin-email" className="block text-xs font-extrabold text-[#0b2338]">
             Email Administrator *
@@ -272,15 +272,16 @@ export default function AdminLoginForm({ oidcConfigured }: { oidcConfigured: boo
           <span>{busy ? 'Memeriksa kredensial…' : 'Lanjutkan ke Verifikasi 2FA'}</span>
           <span aria-hidden="true">→</span>
         </button>
-      </form>
+      </form>}
+      {!localEnabled && !oidcConfigured && <p role="alert">Metode login administrator belum dikonfigurasi.</p>}
 
       {oidcConfigured && (
         <>
-          <div className="my-4 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[.12em] text-[#839aa8]">
+          {localEnabled && <div className="my-4 flex items-center gap-3 text-[11px] font-bold uppercase tracking-[.12em] text-[#839aa8]">
             <span className="h-px flex-1 bg-[#e1ecef]" />
             <span>atau</span>
             <span className="h-px flex-1 bg-[#e1ecef]" />
-          </div>
+          </div>}
           <a
             href="/api/auth/staff/start?role=admin"
             className="flex h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#cde2df] bg-[#f4fbf9] px-4 text-xs font-extrabold text-[#0a6e61] no-underline transition hover:bg-[#e7f7f2]"

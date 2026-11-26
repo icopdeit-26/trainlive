@@ -47,6 +47,9 @@ export async function DELETE(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (process.env.TRAINLIVE_ADMIN_LOCAL_2FA !== 'true') {
+    return NextResponse.json({ error: 'Metode login lokal tidak aktif.' }, { status: 404, headers: { 'Cache-Control': 'no-store' } });
+  }
   const originErr = requireSameOrigin(req);
   if (originErr) return originErr;
 
