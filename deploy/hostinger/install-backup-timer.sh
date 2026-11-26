@@ -7,8 +7,12 @@ umask 077
 command -v systemctl >/dev/null && command -v flock >/dev/null && command -v sha256sum >/dev/null || { echo "systemd, flock and sha256sum required" >&2; exit 1; }
 root="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../.." && pwd -P)"
 env_file="${TRAINLIVE_HOSTINGER_ENV:-$root/deploy/hostinger/hostinger.env}"
-backup_dir="${TRAINLIVE_BACKUP_DIR:-/var/lib/trainlive/backups}"
-ops_dir="${TRAINLIVE_OPS_DIR:-/var/lib/trainlive/ops}"
+[[ -f "$env_file" && ! -L "$env_file" ]] || { echo "Missing private environment file" >&2; exit 1; }
+read_var() { sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d '\r'; }
+backup_dir="${TRAINLIVE_BACKUP_DIR:-$(read_var TRAINLIVE_BACKUP_DIR)}"
+backup_dir="${backup_dir:-/var/lib/trainlive/backups}"
+ops_dir="${TRAINLIVE_OPS_DIR:-$(read_var TRAINLIVE_OPS_DIR)}"
+ops_dir="${ops_dir:-/var/lib/trainlive/ops}"
 # Restrict interpolation into systemd unit syntax; no spaces, escapes or specifiers.
 for p in "$root" "$env_file" "$backup_dir" "$ops_dir"; do
  [[ "$p" =~ ^/[a-zA-Z0-9_./-]+$ && "$p" != / ]] || { echo "Unsafe scheduler path" >&2; exit 1; }
@@ -29,6 +33,23 @@ case "$ops_real/" in "$backup_real/"*) echo "Status directory must not be inside
 configured_ops="$(sed -n 's/^TRAINLIVE_OPS_DIR=//p' "$env_file" | tail -n 1 | tr -d '\r')"
 configured_ops="${configured_ops:-/var/lib/trainlive/ops}"
 [[ "$ops_dir" == "$configured_ops" ]] || { echo "TRAINLIVE_OPS_DIR must match Compose environment" >&2; exit 1; }
+# Every existing ancestor of the checkout, environment and storage paths must
+# be root-owned and non-writable by other users; reject symlink traversal.
+for target in "$root" "$env_file" "$backup_dir" "$ops_dir"; do
+ p="$target"
+ while [[ "$p" != / ]]; do
+  if [[ -e "$p" || -L "$p" ]]; then
+   [[ ! -L "$p" && "$(stat -c %u "$p")" == 0 ]] || { echo "Unsafe path ownership" >&2; exit 1; }
+   mode="$(stat -c %a "$p")"
+   (( (8#$mode & 0022) == 0 )) || { echo "Unsafe writable path ancestor" >&2; exit 1; }
+  fi
+  p="$(dirname "$p")"
+ done
+done
+# Unit paths must be canonical; reject '..' and alternate symlink paths.
+for p in "$root" "$env_file" "$backup_dir" "$ops_dir"; do
+ [[ "$(realpath -m "$p")" == "$p" ]] || { echo "Noncanonical scheduler path" >&2; exit 1; }
+done
 install -d -m 700 "$backup_dir"
 install -d -m 755 "$ops_dir"
 cat > /etc/systemd/system/trainlive-backup.service <<EOF
