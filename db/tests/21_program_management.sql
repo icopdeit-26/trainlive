@@ -1,0 +1,32 @@
+BEGIN;
+DO $$
+DECLARE c uuid; org uuid; foreign_org uuid; foreign_program uuid; admin_id uuid; writer_id uuid; reader_id uuid; new_id uuid; result jsonb;
+BEGIN
+ SELECT s.id,p.organization_id INTO c,org FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.batch_no='A' LIMIT 1;
+ IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ INSERT INTO trainlive.organization(name,slug) VALUES('M06 Other Tenant','m06-other-ci') RETURNING id INTO foreign_org;
+ INSERT INTO trainlive.program(organization_id,code,title) VALUES(foreign_org,'M06-OTHER','Other program') RETURNING id INTO foreign_program;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('m06-admin@example.invalid','M06 Admin',true) RETURNING id INTO admin_id;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m06-writer@example.invalid','M06 Writer') RETURNING id INTO writer_id;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m06-reader@example.invalid','M06 Reader') RETURNING id INTO reader_id;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,admin_id,'facilitator'),(c,writer_id,'observer'),(c,reader_id,'observer');
+ INSERT INTO trainlive.enterprise_tenant_staff_role(organization_id,staff_id,role_code,granted_by) VALUES(org,writer_id,'corporate_university',admin_id),(org,reader_id,'hrd',admin_id);
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',writer_id::text,true);
+ new_id:=trainlive.enterprise_save_program(c,NULL,'M06-NEW','Training Program','Description');
+ PERFORM trainlive.enterprise_save_program(c,new_id,'M06-NEW','Updated Program','Updated description');
+ result:=trainlive.enterprise_programs(c);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'programs') x WHERE x->>'id'=new_id::text AND x->>'title'='Updated Program' AND x->>'publishedVersions'='0') THEN RAISE EXCEPTION 'program not saved'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(result->'programs') x WHERE x->>'id'=foreign_program::text) THEN RAISE EXCEPTION 'cross tenant disclosure'; END IF;
+ BEGIN PERFORM trainlive.enterprise_save_program(c,foreign_program,'M06-OTHER','Unauthorized change',''); RAISE EXCEPTION 'cross tenant write'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_save_program(c,NULL,'M06-NEW','Duplicate program',''); RAISE EXCEPTION 'duplicate accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_save_program(c,new_id,'M06-CHANGED','Changed code',''); RAISE EXCEPTION 'code mutation accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_programs(gen_random_uuid()); RAISE EXCEPTION 'cross class read'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',reader_id::text,true);
+ PERFORM trainlive.enterprise_programs(c);
+ BEGIN PERFORM trainlive.enterprise_save_program(c,new_id,'M06-NEW','Unauthorized change',''); RAISE EXCEPTION 'reader write'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM count(*) FROM trainlive.program; RAISE EXCEPTION 'direct program access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ IF NOT EXISTS(SELECT 1 FROM trainlive.audit_log WHERE actor_id=writer_id AND target=new_id::text AND action='program.update') THEN RAISE EXCEPTION 'audit missing'; END IF;
+END $$;
+ROLLBACK;
