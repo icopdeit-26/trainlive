@@ -478,6 +478,7 @@ jobs:
             http://localhost:3333/api/class/"$a_id"/items)"
           test "$code_ok" = "200"
           echo "PASS: REST token A gets 403 for class B, 200 for class A"
+          node tools/trainlive/test-uat-auth-tenant.mjs http://localhost:3333 "$a_id" "$b_id" "$a_code" /tmp/trainlive-cookies.txt
 
       - name: Concurrent 25-seat class acceptance
         shell: bash
