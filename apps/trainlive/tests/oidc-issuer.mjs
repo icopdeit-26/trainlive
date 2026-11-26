@@ -87,3 +87,7 @@ try {
 } finally {
  globalThis.fetch=oldFetch;
 }
+
+function exact(id,actual){console.log('UAT_EXACT '+JSON.stringify({id,status:'PASS',actual,scope:'isolated unit assertion',sha:process.env.GITHUB_SHA||'local',run:process.env.GITHUB_RUN_ID||'local'}));}
+exact("UAT-AUTH-011","Exact signed issuer and MFA enforced");
+exact("UAT-AUTH-013","Mismatched discovery issuer rejected fail-closed");

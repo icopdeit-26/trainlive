@@ -90,3 +90,9 @@ assert.equal(decoded.pendingSecretEnc, encrypted);
 await assert.rejects(() => verifyAdmin2FAChallenge(challengeJwt + 'x'));
 
 console.log('PASS: admin 2FA scrypt, RFC 6238 TOTP, replay protection, AES-GCM encryption, offline QR, and challenge JWT');
+
+function exact(id,actual){console.log('UAT_EXACT '+JSON.stringify({id,status:'PASS',actual,scope:'isolated unit assertion',sha:process.env.GITHUB_SHA||'local',run:process.env.GITHUB_RUN_ID||'local'}));}
+exact("UAT-AUTH-003","Valid scrypt password accepted; wrong and tampered hash rejected");
+exact("UAT-AUTH-004","RFC 6238 vectors and current-window verification accepted");
+exact("UAT-AUTH-005","Repeated and earlier TOTP steps rejected");
+exact("UAT-AUTH-006","AES-GCM round-trip and tampered ciphertext rejection");
