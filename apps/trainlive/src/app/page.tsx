@@ -221,6 +221,7 @@ export default function JoinPage() {
 
  return (
   <main className="lnd-page" data-tl-theme={activeTheme}>
+   <a href="#join-class" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-50 focus:rounded-lg focus:bg-[#0e8c7a] focus:px-4 focus:py-2 focus:text-sm focus:font-bold focus:text-white">Lewati ke formulir masuk kelas</a>
    {/* Deep Ocean-Teal Hero Stage */}
    <div id="tentang-program" className="lnd-hero-stage">
     <header className="relative z-20 mx-auto flex w-full max-w-[1160px] flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
@@ -421,6 +422,7 @@ export default function JoinPage() {
     <div className="mx-auto flex max-w-[1160px] flex-col items-center justify-center gap-2.5 sm:flex-row sm:gap-4">
      <BrandLogoFull className="h-8 w-auto" />
      <span>TrainLive{branding?.trainingTitle ? ' · ' + branding.trainingTitle : ''}{branding?.clientName ? ' · ' + branding.clientName : ''} · Platform pembelajaran interaktif</span>
+     <a href="/verify-certificate" className="font-semibold text-[#0c7c6d] underline hover:text-[#085a4f]">Verifikasi Sertifikat</a>
     </div>
    </footer>
   </main>
