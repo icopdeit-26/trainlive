@@ -157,11 +157,13 @@ jobs:
         run: |
           set -euo pipefail
           for mode in false true; do
-            TRAINLIVE_ADMIN_LOCAL_2FA="$mode" npm run start --prefix apps/trainlive -- -p 3352 > /tmp/trainlive-auth-mode.log 2>&1 &
+            port=3352
+            if [[ "$mode" == true ]]; then port=3353; fi
+            TRAINLIVE_ADMIN_LOCAL_2FA="$mode" npm run start --prefix apps/trainlive -- -p "$port" > /tmp/trainlive-auth-mode.log 2>&1 &
             pid=$!
             trap 'kill "$pid" 2>/dev/null || true' EXIT
             for i in $(seq 1 60); do
-              if curl -fsS http://localhost:3352/admin/login > /tmp/trainlive-mode.html; then break; fi
+              if curl -fsS "http://localhost:$port/admin/login" > /tmp/trainlive-mode.html; then break; fi
               sleep 1
             done
             grep -q 'Login Administrator' /tmp/trainlive-mode.html
@@ -171,7 +173,7 @@ jobs:
             else
               if grep -q 'data-auth-mode="local-totp"' /tmp/trainlive-mode.html; then exit 1; fi
               for endpoint in login verify-2fa; do
-                status="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "http://localhost:3352/api/auth/admin/$endpoint")"
+                status="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "http://localhost:$port/api/auth/admin/$endpoint")"
                 test "$status" = 404
               done
             fi
