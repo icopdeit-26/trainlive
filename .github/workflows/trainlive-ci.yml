@@ -55,29 +55,12 @@ jobs:
           persist-credentials: false
       - name: Check seed fidelity and shape
         run: node tools/trainlive/validate-seed.mjs
-      - name: Apply database migrations
+      - name: Install database tooling
+        run: npm install --prefix tools/trainlive --no-audit --no-fund
+      - name: Apply all database migrations with checksum tracking
         run: |
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/001_core.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/002_rls.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/003_runtime.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/004_worksheets.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/005_observer_audit.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/006_join_throttle.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/007_staff_oidc.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/008_production_preflight.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/009_join_throttle_multiclass.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/010_admin_class_create.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/011_class_lifecycle.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/012_class_close_guard.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/013_super_admin_sso_entry.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/014_latest_content_and_capacity.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/015_class_branding.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/016_lms_catalog.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/017_lms_learning.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/018_trainer_training_theme.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/019_admin_local_2fa.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/020_enterprise_role_catalog.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/021_enterprise_role_workspace.sql
+          node tools/trainlive/db-setup.mjs migrate
+          node tools/trainlive/db-setup.mjs status
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/12_enterprise_role_catalog.sql
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -v app_password=trainlive_ci_web_only -f deploy/hostinger/create-runtime-role.sql
       - name: Real-PostgreSQL RLS isolation tests
@@ -88,16 +71,13 @@ jobs:
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/03_join_throttle.sql
       - name: Shared office IP and per-class join limiter
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/06_join_throttle_multiclass.sql
-      - name: Install database tooling
-        run: npm install --prefix tools/trainlive --no-audit --no-fund
       - name: Seed v1 and v2 twice (idempotency and immutability)
         run: |
           node tools/trainlive/seed.mjs
           node tools/trainlive/seed.mjs
-      - name: db-setup runner baseline, status and runtime preflight
+      - name: db-setup runner idempotency, status and runtime preflight
         run: |
-          last="$(basename "$(ls db/migrations/0*.sql | tail -n 1)" | cut -c1-3)"
-          node tools/trainlive/db-setup.mjs migrate --baseline-through="$last"
+          node tools/trainlive/db-setup.mjs migrate
           node tools/trainlive/db-setup.mjs status
           node tools/trainlive/db-setup.mjs verify
           # The migration owner must never pass the runtime preflight.
@@ -122,6 +102,8 @@ jobs:
           node tools/trainlive/create-class.mjs "$d" A > /tmp/trainlive-class-a.json
           node tools/trainlive/create-class.mjs "$d" B > /tmp/trainlive-class-b.json
           test "$(jq -r '.class_id' /tmp/trainlive-class-a.json)" != "$(jq -r '.class_id' /tmp/trainlive-class-b.json)"
+      - name: Parameterized class flow, isolation and state locking
+        run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/14_class_flow.sql
       - name: Enterprise workspace authorization and assignment lifecycle
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/13_enterprise_workspace.sql
       - name: Staff OIDC binding, MFA-authorized class mapping and cross-class rejection
