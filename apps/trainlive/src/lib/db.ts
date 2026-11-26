@@ -17,6 +17,7 @@ export async function transaction<T>(claims:Claims|null, fn:(c:PoolClient)=>Prom
  const started=performance.now();
  let client:PoolClient|undefined;
  let failed=true;
+ let discard=false;
  try {
   const poolStart=performance.now();
   try {client=await getPool().connect();recordPoolWait(performance.now()-poolStart,false);}
@@ -35,7 +36,7 @@ export async function transaction<T>(claims:Claims|null, fn:(c:PoolClient)=>Prom
   failed=false;
   return result;
  } catch(err) {
-  if(client)await client.query('ROLLBACK').catch(()=>{});
+  if(client){try{await client.query('ROLLBACK');}catch{discard=true;}}
   throw err;
- } finally {client?.release();recordTransaction(performance.now()-started,failed);}
+ } finally {client?.release(discard);recordTransaction(performance.now()-started,failed);}
 }

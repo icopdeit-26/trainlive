@@ -13,7 +13,13 @@ compose_file="$script_dir/compose.yaml"
 cd "$repo_root"
 
 [[ -f "$env_file" ]] || { echo "NO-GO: missing $env_file" >&2; exit 1; }
-bash "$script_dir/preflight.sh"
+# Require explicit environment selection; production cannot accidentally use staging checks.
+release_domain="$(sed -n 's/^TRAINLIVE_DOMAIN=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+case "$release_domain" in
+ staging-trainlive.rtiinstitute.id) bash "$script_dir/preflight.sh" --staging-check ;;
+ trainlive.rtiinstitute.id) bash "$script_dir/preflight.sh" --release-check ;;
+ *) echo "NO-GO: unapproved TrainLive release hostname" >&2; exit 1 ;;
+esac
 
 proxy_mode="$(sed -n 's/^TRAINLIVE_HOSTINGER_PROXY_MODE=//p' "$env_file" | tail -n 1 | tr -d '\r')"
 proxy_mode="${proxy_mode:-bundled}"

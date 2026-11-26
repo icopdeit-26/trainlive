@@ -16,7 +16,13 @@ if [[ ! -f "$env_file" ]]; then
 fi
 chmod 600 "$env_file"
 # Operator environment/Compose validation must PASS before writing any data.
-bash "$script_dir/preflight.sh"
+# Require explicit environment selection; production cannot accidentally use staging checks.
+release_domain="$(sed -n 's/^TRAINLIVE_DOMAIN=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+case "$release_domain" in
+ staging-trainlive.rtiinstitute.id) bash "$script_dir/preflight.sh" --staging-check ;;
+ trainlive.rtiinstitute.id) bash "$script_dir/preflight.sh" --release-check ;;
+ *) echo "NO-GO: unapproved TrainLive release hostname" >&2; exit 1 ;;
+esac
 read_var() { sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d '\r'; }
 db_owner_pass="$(read_var POSTGRES_PASSWORD)"
 db_app_pass="$(read_var TRAINLIVE_APP_DB_PASSWORD)"
