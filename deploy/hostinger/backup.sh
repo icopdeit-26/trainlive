@@ -8,20 +8,27 @@ env_file="${TRAINLIVE_HOSTINGER_ENV:-$script_dir/hostinger.env}"
 if [[ ! -f "$env_file" ]]; then echo "Missing Hostinger env file" >&2; exit 1; fi
 umask 077
 read_var() { sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d '\r'; }
-backup_dir="${TRAINLIVE_BACKUP_DIR:-$HOME/trainlive-backups}"
+backup_dir="${TRAINLIVE_BACKUP_DIR:-$(read_var TRAINLIVE_BACKUP_DIR)}"
+backup_dir="${backup_dir:-/var/lib/trainlive/backups}"
 retention_days="${TRAINLIVE_BACKUP_RETENTION_DAYS:-$(read_var TRAINLIVE_BACKUP_RETENTION_DAYS)}"
 retention_days="${retention_days:-14}"
 if [[ ! "$retention_days" =~ ^[0-9]+$ ]] || (( retention_days < 1 )); then
   echo "TRAINLIVE_BACKUP_RETENTION_DAYS must be a positive integer" >&2
   exit 1
 fi
+[[ ! -L "$backup_dir" ]] || { echo "Unsafe backup directory" >&2; exit 1; }
 mkdir -p "$backup_dir"
 chmod 700 "$backup_dir"
 command -v flock >/dev/null || { echo "flock is required" >&2; exit 1; }
 command -v sha256sum >/dev/null || { echo "sha256sum is required" >&2; exit 1; }
 exec 9>"$backup_dir/.backup.lock"
 flock -n 9 || { echo "Another backup is running" >&2; exit 1; }
-ops_dir="${TRAINLIVE_OPS_DIR:-/var/lib/trainlive/ops}"
+ops_dir="${TRAINLIVE_OPS_DIR:-$(read_var TRAINLIVE_OPS_DIR)}"
+ops_dir="${ops_dir:-/var/lib/trainlive/ops}"
+[[ ! -L "$ops_dir" ]] || { echo "Unsafe status directory" >&2; exit 1; }
+backup_real="$(realpath -m "$backup_dir")"; ops_real="$(realpath -m "$ops_dir")"
+case "$backup_real/" in "$ops_real/"*) echo "Backup directory overlaps status mount" >&2; exit 1;; esac
+case "$ops_real/" in "$backup_real/"*) echo "Status directory overlaps backup directory" >&2; exit 1;; esac
 mkdir -p "$ops_dir"
 chmod 755 "$ops_dir"
 status_file="$ops_dir/backup-status.json"
