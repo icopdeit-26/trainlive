@@ -1,0 +1,2 @@
+# WP07 SSE pilot
+Process-local authenticated participant invalidation stream; only refresh hints, no data. Post-commit action events; bounded subscribers, heartbeat, 60-second lifetime, cancellation; polling retained. Not distributed, no Redis yet, no broadcast SLA claim. Unit and existing browser regression pending; dedicated SSE HTTP isolation and latency tests still required. Prior CI 45863626131 passed 12 instrumented UAT IDs and zero dependency vulnerabilities; p95 2531ms at 600, target not met. No merge/deploy; LMS OFF.

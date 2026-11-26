@@ -241,11 +241,15 @@ export default function ClassPage(){
    }catch(e){if(!cancelled){setError(e instanceof Error?e.message:'Gagal memuat kelas');setLoading(false);}}
    finally{running=false;schedule();}
   };
+  // SSE is a best-effort invalidation hint; authenticated polling remains fallback.
+  const events=typeof EventSource==='function'?new EventSource('/api/class/'+id+'/events'):null;
+  const onInvalidate=()=>{if(!running&&!cancelled){clearTimeout(timer);void refresh();}};
+  events?.addEventListener('invalidate',onInvalidate);
   const onVisible=()=>{if(document.visibilityState==='visible'&&!running){clearTimeout(timer);leaderAt=0;void refresh();}};
   document.addEventListener('visibilitychange',onVisible);
   void refresh();
   const tick=setInterval(()=>setNow(Date.now()),1000);
-  return()=>{cancelled=true;controller.abort();clearTimeout(timer);clearInterval(tick);document.removeEventListener('visibilitychange',onVisible)};
+  return()=>{cancelled=true;events?.close();controller.abort();clearTimeout(timer);clearInterval(tick);document.removeEventListener('visibilitychange',onVisible)};
  },[id,reloadKey]);
 
  const opened=items.filter(x=>x.state==='open').sort((a,b)=>b.order_no-a.order_no)[0];
