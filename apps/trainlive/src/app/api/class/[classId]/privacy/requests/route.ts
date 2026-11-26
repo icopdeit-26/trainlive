@@ -11,11 +11,14 @@ const schema=z.discriminatedUnion('action',[
  z.object({action:z.literal('create'),participantId:z.string().uuid(),kind:z.enum(['access','correction','erasure','restriction','withdrawal','portability','objection','other']),reference:ref,dueAt:z.string().datetime({offset:true})}).strict(),
  z.object({action:z.enum(['verify','approve','reject','complete']),requestId:z.string().uuid(),reference:ref}).strict()
 ]);
-export async function GET(_req:Request,{params}:Context){
+export async function GET(req:Request,{params}:Context){
  const {classId}=await params;const auth=await guardClass(classId,'staff');if(auth.response)return auth.response;
  const s=auth.session;if(s?.kind!=='staff')return NextResponse.json({error:'forbidden'},{status:403,headers});
+ const q=new URL(req.url).searchParams;
+ const paging=z.object({page:z.coerce.number().int().min(1).max(1000000),size:z.coerce.number().int().min(1).max(100)}).safeParse({page:q.get('page')??'1',size:q.get('size')??'25'});
+ if(!paging.success)return NextResponse.json({error:'invalid pagination'},{status:400,headers});
  try{const result=await transaction({classId,staffId:s.staffId},async db=>{
- const m=(await db.query('SELECT trainlive.privacy_subject_request_register($1) AS result',[classId])).rows[0].result;
+ const m=(await db.query('SELECT trainlive.privacy_subject_request_register_page($1,$2,$3) AS result',[classId,paging.data.page,paging.data.size])).rows[0].result;
  const participants=m.canWrite?(await db.query('SELECT id,display_name AS name FROM trainlive.participant WHERE class_id=$1 ORDER BY display_name,id LIMIT 1000',[classId])).rows:[];
  return {...m,participants};
  });return NextResponse.json(result,{headers})}catch(e){return privateError(e)}
