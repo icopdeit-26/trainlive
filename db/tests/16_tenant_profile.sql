@@ -1,0 +1,30 @@
+BEGIN;
+DO $$
+DECLARE c uuid; other uuid; a uuid; b uuid; org uuid; foreign_org uuid; result jsonb; before_brand jsonb;
+BEGIN
+ SELECT id INTO c FROM trainlive.class_session WHERE batch_no='A' ORDER BY created_at DESC LIMIT 1;
+ IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ SELECT p.organization_id INTO org FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.id=c;
+ SELECT branding_json INTO before_brand FROM trainlive.organization WHERE id=org;
+ INSERT INTO trainlive.organization(name,slug) VALUES('M02 Other Tenant','m02-other-tenant-ci') RETURNING id INTO foreign_org;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('m02-ci-admin@example.invalid','M02 Admin',true) RETURNING id INTO a;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m02-ci-observer@example.invalid','M02 Observer') RETURNING id INTO b;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,a,'facilitator'),(c,b,'observer');
+ other:=gen_random_uuid();
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',a::text,true);
+ result:=trainlive.tenant_profile(c);
+ IF result->>'id' IS DISTINCT FROM org::text THEN RAISE EXCEPTION 'wrong tenant'; END IF;
+ result:=trainlive.save_tenant_profile(c,'M02 Updated Tenant','#123456','Learning excellence');
+ IF result->>'name' IS DISTINCT FROM 'M02 Updated Tenant' OR result->'brand'->>'primaryColor' IS DISTINCT FROM '#123456' THEN RAISE EXCEPTION 'profile not saved'; END IF;
+ BEGIN PERFORM trainlive.tenant_profile(other); RAISE EXCEPTION 'cross-class read allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.save_tenant_profile(c,'Invalid','not-color',''); RAISE EXCEPTION 'invalid color allowed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',b::text,true);
+ BEGIN PERFORM trainlive.save_tenant_profile(c,'Forbidden','#123456',''); RAISE EXCEPTION 'observer write allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.tenant_profile(c); RAISE EXCEPTION 'observer read allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ IF (SELECT name FROM trainlive.organization WHERE id=foreign_org) IS DISTINCT FROM 'M02 Other Tenant' THEN RAISE EXCEPTION 'other tenant modified'; END IF;
+ IF (SELECT branding_json-'enterpriseProfile' FROM trainlive.organization WHERE id=org) IS DISTINCT FROM (before_brand-'enterpriseProfile') THEN RAISE EXCEPTION 'legacy branding modified'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM trainlive.audit_log WHERE actor_id=a AND class_id=c AND action='tenant.profile.update' AND target=org::text) THEN RAISE EXCEPTION 'audit missing'; END IF;
+END $$;
+ROLLBACK;
