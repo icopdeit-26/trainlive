@@ -61,8 +61,8 @@ jobs:
           export LC_ALL=C
           shopt -s nullglob
           migrations=(db/migrations/[0-9][0-9][0-9]_*.sql)
-          test "${#migrations[@]}" -ge 55
-          for n in $(seq -w 001 055); do
+          test "${#migrations[@]}" -ge 57
+          for n in $(seq -w 001 057); do
             matches=(db/migrations/"${n}"_*.sql)
             test "${#matches[@]}" -eq 1 || { echo "Missing or duplicate migration: $n"; exit 1; }
           done
@@ -132,8 +132,8 @@ jobs:
               count=$((count+1))
             fi
           done
-          test "$count" -ge 31
-          for n in $(seq -w 14 44); do
+          test "$count" -ge 33
+          for n in $(seq -w 14 46); do
             matches=(db/tests/"${n}"_*.sql)
             test "${#matches[@]}" -eq 1 || { echo "Missing or duplicate security test: $n"; exit 1; }
           done
@@ -155,13 +155,14 @@ jobs:
         run: psql "$DATABASE_URL_APP" -v ON_ERROR_STOP=1 -f db/tests/05_production_preflight.sql
       - name: Typecheck and build Next.js application
         run: |
-          npm install --prefix apps/trainlive --no-audit --no-fund
+          npm ci --prefix apps/trainlive --no-audit --no-fund
           npm run typecheck --prefix apps/trainlive
           node --experimental-strip-types apps/trainlive/tests/oidc-issuer.mjs
           node --experimental-strip-types apps/trainlive/tests/oidc-google.mjs
           node --experimental-strip-types apps/trainlive/tests/themes.mjs
           node --experimental-strip-types apps/trainlive/tests/admin-2fa.mjs
           node --experimental-strip-types apps/trainlive/tests/operations-telemetry.mjs
+          node --experimental-strip-types apps/trainlive/tests/certificate-pdf.mjs
           npm run build --prefix apps/trainlive
       - name: Admin login page is served without a class ID
         run: |
@@ -186,6 +187,35 @@ jobs:
           done
           echo 'PASS: default-off LMS routes and APIs are hidden'
           echo 'PASS: standalone admin entry route'
+      - name: Local TOTP entry and disabled-mode fail-closed regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in false true; do
+            port=3352
+            if [[ "$mode" == true ]]; then port=3353; fi
+            TRAINLIVE_ADMIN_LOCAL_2FA="$mode" npm run start --prefix apps/trainlive -- -p "$port" > /tmp/trainlive-auth-mode.log 2>&1 &
+            pid=$!
+            trap 'kill "$pid" 2>/dev/null || true' EXIT
+            for i in $(seq 1 60); do
+              if curl -fsS "http://localhost:$port/admin/login" > /tmp/trainlive-mode.html; then break; fi
+              sleep 1
+            done
+            grep -q 'Login Administrator' /tmp/trainlive-mode.html
+            if [[ "$mode" == true ]]; then
+              grep -q 'data-auth-mode="local-totp"' /tmp/trainlive-mode.html
+              grep -q 'id="admin-email"' /tmp/trainlive-mode.html
+            else
+              if grep -q 'data-auth-mode="local-totp"' /tmp/trainlive-mode.html; then exit 1; fi
+              for endpoint in login verify-2fa; do
+                status="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "http://localhost:$port/api/auth/admin/$endpoint")"
+                test "$status" = 404
+              done
+            fi
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            trap - EXIT
+          done
       - name: Hostinger VPS Compose contract and container builds
         run: |
           bash -n deploy/hostinger/bootstrap.sh

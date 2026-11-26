@@ -26,6 +26,8 @@ const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(here, '../../db/migrations');
 const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
 const SSL_PARAMS = ['sslmode', 'ssl', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation', 'uselibpqcompat'];
+// Deterministic 64-bit PostgreSQL advisory lock key to serialize concurrent deployments.
+const MIGRATION_ADVISORY_LOCK_KEY = '6174202601';
 
 function fail(msg) { console.error('ERROR:', msg); process.exit(1); }
 
@@ -85,7 +87,7 @@ async function readMeta(db) {
   const rows = (await db.query(
     'SELECT filename,sha256 FROM trainlive_meta.schema_migration'
   )).rows;
-  return new Map(rows.map(r => [r.filename,r.sha256]));
+  return new Map(rows.map(r => [r.filename, r.sha256]));
 }
 
 async function status(db) {
@@ -101,29 +103,37 @@ async function status(db) {
 }
 
 async function migrate(db, baselineThrough) {
-  const applied = await ensureMeta(db);
-  const files = migrationFiles();
-  const core = (await db.query("SELECT to_regclass('trainlive.class_session') IS NOT NULL AS present")).rows[0].present;
-  if (core && applied.size === 0 && !baselineThrough)
-    fail('schema trainlive already exists but no tracking rows. If it was migrated manually, rerun with --baseline-through=NNN (last applied file number).');
-  for (const m of files) {
-    const sha = applied.get(m.file);
-    if (sha) {
-      if (sha !== m.sha) fail(`${m.file} changed after it was applied; create a new migration instead`);
-      continue;
-    }
-    if (baselineThrough && m.num <= baselineThrough) {
-      await db.query('INSERT INTO trainlive_meta.schema_migration(filename,sha256,baseline) VALUES($1,$2,true)', [m.file, m.sha]);
-      console.info(`baseline ${m.file}`);
-      continue;
-    }
-    // Each migration file owns its BEGIN/COMMIT; stop at the first error.
-    try { await db.query(m.sql); }
-    catch (e) { await db.query('ROLLBACK').catch(() => {}); fail(`${m.file} failed: ${e.message}`); }
-    await db.query('INSERT INTO trainlive_meta.schema_migration(filename,sha256) VALUES($1,$2)', [m.file, m.sha]);
-    console.info(`applied  ${m.file}`);
+  const lock = (await db.query('SELECT pg_try_advisory_lock($1::bigint) AS locked', [MIGRATION_ADVISORY_LOCK_KEY])).rows[0];
+  if (!lock?.locked) {
+    fail('another migration process holds the database migration lock; aborting to prevent concurrent schema changes');
   }
-  console.info('migrations up to date');
+  try {
+    const applied = await ensureMeta(db);
+    const files = migrationFiles();
+    const core = (await db.query("SELECT to_regclass('trainlive.class_session') IS NOT NULL AS present")).rows[0].present;
+    if (core && applied.size === 0 && !baselineThrough)
+      fail('schema trainlive already exists but no tracking rows. If it was migrated manually, rerun with --baseline-through=NNN (last applied file number).');
+    for (const m of files) {
+      const sha = applied.get(m.file);
+      if (sha) {
+        if (sha !== m.sha) fail(`${m.file} changed after it was applied; create a new migration instead`);
+        continue;
+      }
+      if (baselineThrough && m.num <= baselineThrough) {
+        await db.query('INSERT INTO trainlive_meta.schema_migration(filename,sha256,baseline) VALUES($1,$2,true)', [m.file, m.sha]);
+        console.info(`baseline ${m.file}`);
+        continue;
+      }
+      // Each migration file owns its BEGIN/COMMIT; stop at the first error.
+      try { await db.query(m.sql); }
+      catch (e) { await db.query('ROLLBACK').catch(() => {}); fail(`${m.file} failed: ${e.message}`); }
+      await db.query('INSERT INTO trainlive_meta.schema_migration(filename,sha256) VALUES($1,$2)', [m.file, m.sha]);
+      console.info(`applied  ${m.file}`);
+    }
+    console.info('migrations up to date');
+  } finally {
+    await db.query('SELECT pg_advisory_unlock($1::bigint)', [MIGRATION_ADVISORY_LOCK_KEY]).catch(() => {});
+  }
 }
 
 async function runtimeRole(db, rotate) {
