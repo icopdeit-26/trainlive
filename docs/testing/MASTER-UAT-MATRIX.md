@@ -1,6 +1,6 @@
-# TrainLive Enterprise — Master UAT Matrix (450 Scenarios)
+# TrainLive Enterprise — Master UAT Matrix (470 Scenarios)
 
-**Repository:** `icopdeit-26/trainlive` (Branch: `feat/m01-m05-integration`)  
+**Repository:** `icopdeit-26/trainlive` (Branch: `fix/master-remediation-b01-b04`)  
 **Last Updated:** 2026-11-26  
 **Execution Policy:** Scenarios are marked `PASS` ONLY when actually executed with verifiable evidence. Scenarios requiring PostgreSQL, Docker, GitHub Actions runner, or live Hostinger KVM VPS remain honestly marked `BLOCKED` until executed.
 
@@ -601,3 +601,7 @@
 | UAT-DEP-018 | Deployment & Recovery | Rollback Readiness | Roll back app image to previous known-good Git tag cleanly | Hostinger KVM VPS deployment suite | Approved rollback runbook | SRE | Execute Rollback Readiness | Roll back app image to previous known-good Git tag cleanly succeeds cleanly | Pending Docker/CI/VPS execution | **BLOCKED** | Requires Docker/VPS access | BL-009 | - |
 | UAT-DEP-019 | Deployment & Recovery | Font Asset Verification | Certificate PDF renders Unicode names cleanly inside production Docker container | Hostinger KVM VPS deployment suite | Container PDF check | QA | Execute Font Asset Verification | Certificate PDF renders Unicode names cleanly inside production Docker container succeeds cleanly | Pending Docker/CI/VPS execution | **BLOCKED** | Requires Docker/VPS access | BL-009 | - |
 | UAT-DEP-020 | Deployment & Recovery | DNS Cutover Verification | preflight.sh --check-dns confirms trainlive.rtiinstitute.id points to approved VPS IPv4 | Hostinger KVM VPS deployment suite | preflight.sh --check-dns | SRE | Execute DNS Cutover Verification | preflight.sh --check-dns confirms trainlive.rtiinstitute.id points to approved VPS IPv4 succeeds cleanly | Pending Docker/CI/VPS execution | **BLOCKED** | Requires Docker/VPS access | BL-009 | - |
+
+
+## CI reconciliation
+See [470-ID evidence ledger](UAT-CI-EVIDENCE-470.md). Historical PASS/BLOCKED values above are retained until exact assertions and staging acceptance are independently recorded.

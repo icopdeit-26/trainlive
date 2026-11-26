@@ -1,8 +1,8 @@
 # TrainLive Enterprise Release Gate
 
-**Status:** `NO-GO` for Production Release (Implementation & Stabilization Branch `feat/m01-m05-integration` — not yet production-approved).  
+**Status:** `NO-GO` for Production Release (Implementation & Stabilization Branch `fix/master-remediation-b01-b04` — not yet production-approved).  
 **Last Verified:** 2026-11-26  
-**Candidate Branch:** `feat/m01-m05-integration` (PR #8)  
+**Candidate Branch:** `fix/master-remediation-b01-b04` (PR #1)  
 **Target Production Domain:** `https://trainlive.rtiinstitute.id` (Hostinger KVM VPS)
 
 ---
@@ -42,3 +42,7 @@ Read-only HTTPS inspection of `https://trainlive.rtiinstitute.id/api/health` ret
 6. Provision/verify Super Admin 2FA (`setup-admin-2fa.mjs`) and install backup scheduler (`sudo bash deploy/hostinger/install-backup-timer.sh`).
 7. Run `bash deploy/hostinger/smoke.sh` and verify public HTTPS, `/api/health` `ready:true`, real MFA admin login/logout, synthetic tenant isolation, participant join, live session, certificate PDF/QR, and reporting. Never use real customer data in smoke tests.
 8. Stop immediately on any failure. Preserve evidence and execute approved rollback plan.
+
+
+## Current evidence
+Prior tested candidate 5e51c9d2c688a20a6df33aeed5a06934d406fcaf passed both CI runs 45850843080 and 45850834183. Any new commit requires fresh CI. Branch protection remains mandatory and blocked by repository plan/integration permissions. No merge or deployment until owner approval, exact SHA checks and full staging evidence. See [UAT ledger](testing/UAT-CI-EVIDENCE-470.md).
