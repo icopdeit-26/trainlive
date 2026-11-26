@@ -1,0 +1,31 @@
+BEGIN;
+DO $$
+DECLARE c uuid; org uuid; reader uuid; admin_id uuid; outsider uuid; orphan uuid; d date:=(now() AT TIME ZONE 'Asia/Jakarta')::date; baseline jsonb; result jsonb;
+BEGIN
+ SELECT s.id,p.organization_id INTO c,org FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.batch_no='A' LIMIT 1;
+ IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('m19-admin@example.invalid','Governance admin',true) RETURNING id INTO admin_id;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m19-auditor@example.invalid','Governance auditor') RETURNING id INTO reader;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m19-observer@example.invalid','Governance observer') RETURNING id INTO outsider;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m19-orphan@example.invalid','Unassigned staff') RETURNING id INTO orphan;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,admin_id,'facilitator'),(c,reader,'observer'),(c,outsider,'observer');
+ INSERT INTO trainlive.enterprise_tenant_staff_role(organization_id,staff_id,role_code,granted_by) VALUES(org,reader,'auditor',admin_id),(org,orphan,'hrd',admin_id);
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',reader::text,true);
+ baseline:=trainlive.enterprise_governance_overview(c,d,d);
+ EXECUTE 'RESET ROLE';
+ INSERT INTO trainlive.audit_log(actor_id,actor_role,class_id,action,target,payload_json) VALUES(admin_id,'super_admin',c,'m19.test','private-target','{"secret":"m19-private-value"}');
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ result:=trainlive.enterprise_governance_overview(c,d,d);
+ IF (result->'totals'->>'auditEvents')::bigint IS DISTINCT FROM (baseline->'totals'->>'auditEvents')::bigint+1 THEN RAISE EXCEPTION 'audit count incorrect'; END IF;
+ IF result::text LIKE '%m19-private-value%' OR result::text LIKE '%private-target%' OR result::text LIKE '%m19-admin@example.invalid%' THEN RAISE EXCEPTION 'sensitive audit metadata exposed'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'roleAssignments') x WHERE x->>'staff_id'=orphan::text AND x->>'has_class_assignment'='false') THEN RAISE EXCEPTION 'missing unassigned role indicator'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'accessReview') x WHERE x->>'id'=admin_id::text AND x->>'is_super_admin'='true') THEN RAISE EXCEPTION 'missing privileged access'; END IF;
+ BEGIN PERFORM trainlive.enterprise_governance_overview(c,d,d+93); RAISE EXCEPTION 'invalid period accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_governance_overview(gen_random_uuid(),d,d); RAISE EXCEPTION 'cross class allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',outsider::text,true);
+ BEGIN PERFORM trainlive.enterprise_governance_overview(c,d,d); RAISE EXCEPTION 'observer allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',orphan::text,true);
+ BEGIN PERFORM trainlive.enterprise_governance_overview(c,d,d); RAISE EXCEPTION 'unassigned staff allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;
