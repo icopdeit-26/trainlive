@@ -152,6 +152,33 @@ jobs:
           done
           echo 'PASS: default-off LMS routes and APIs are hidden'
           echo 'PASS: standalone admin entry route'
+      - name: Local TOTP entry and disabled-mode fail-closed regression
+        shell: bash
+        run: |
+          set -euo pipefail
+          for mode in false true; do
+            TRAINLIVE_ADMIN_LOCAL_2FA="$mode" npm run start --prefix apps/trainlive -- -p 3352 > /tmp/trainlive-auth-mode.log 2>&1 &
+            pid=$!
+            trap 'kill "$pid" 2>/dev/null || true' EXIT
+            for i in $(seq 1 60); do
+              if curl -fsS http://localhost:3352/admin/login > /tmp/trainlive-mode.html; then break; fi
+              sleep 1
+            done
+            grep -q 'Login Administrator' /tmp/trainlive-mode.html
+            if [[ "$mode" == true ]]; then
+              grep -q 'data-auth-mode="local-totp"' /tmp/trainlive-mode.html
+              grep -q 'id="admin-email"' /tmp/trainlive-mode.html
+            else
+              if grep -q 'data-auth-mode="local-totp"' /tmp/trainlive-mode.html; then exit 1; fi
+              for endpoint in login verify-2fa; do
+                status="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "http://localhost:3352/api/auth/admin/$endpoint")"
+                test "$status" = 404
+              done
+            fi
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            trap - EXIT
+          done
       - name: Hostinger VPS Compose contract and container builds
         run: |
           bash -n deploy/hostinger/bootstrap.sh
