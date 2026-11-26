@@ -62,6 +62,12 @@ for (const file of migrationFiles) {
       );
     }
   }
+  // 4b. Reject non-immutable PostgreSQL GENERATED ALWAYS AS (... + interval ...) expressions
+  assert.equal(
+    /GENERATED\s+ALWAYS\s+AS\s*\([^)]*interval\b/i.test(sql),
+    false,
+    `${file}: GENERATED ALWAYS AS with timestamptz+interval is not immutable in PostgreSQL 16`
+  );
 }
 
 // 5. Verify no private secret env files exist inside repository root or hostinger dir

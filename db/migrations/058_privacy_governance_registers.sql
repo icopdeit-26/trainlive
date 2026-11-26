@@ -73,7 +73,7 @@ CREATE TABLE trainlive.privacy_incident_register(
  affected_categories text NOT NULL CHECK(length(btrim(affected_categories)) BETWEEN 3 AND 300),
  estimated_subjects integer NOT NULL CHECK(estimated_subjects BETWEEN 0 AND 10000000),
  discovered_at timestamptz NOT NULL,
- notification_deadline timestamptz GENERATED ALWAYS AS (discovered_at + interval '72 hours') STORED,
+ notification_deadline timestamptz NOT NULL,
  status text NOT NULL DEFAULT 'open' CHECK(status IN ('open','investigating','contained','notified','closed')),
  containment_summary text NOT NULL CHECK(length(btrim(containment_summary)) BETWEEN 10 AND 2000),
  reported_by uuid NOT NULL REFERENCES trainlive.staff_user(id),
@@ -82,6 +82,7 @@ CREATE TABLE trainlive.privacy_incident_register(
  closed_at timestamptz,
  closure_note text,
  UNIQUE(organization_id,incident_ref),
+ CHECK(notification_deadline > discovered_at),
  CHECK(closed_by IS DISTINCT FROM reported_by),
  CHECK((status<>'closed' AND closed_by IS NULL AND closed_at IS NULL AND closure_note IS NULL) OR
   (status='closed' AND closed_by IS NOT NULL AND closed_at IS NOT NULL AND closure_note IS NOT NULL AND length(btrim(closure_note)) BETWEEN 10 AND 1000))
@@ -221,8 +222,8 @@ BEGIN
  IF p_ref IS NULL OR length(btrim(p_ref)) NOT BETWEEN 6 AND 120 OR p_title IS NULL OR length(btrim(p_title)) NOT BETWEEN 6 AND 200 OR p_severity IS NULL OR p_severity NOT IN ('low','medium','high','critical') OR p_categories IS NULL OR length(btrim(p_categories)) NOT BETWEEN 3 AND 300 OR p_estimated IS NULL OR p_estimated NOT BETWEEN 0 AND 10000000 OR p_discovered_at IS NULL OR p_discovered_at>now()+interval '5 minutes' OR p_summary IS NULL OR length(btrim(p_summary)) NOT BETWEEN 10 AND 2000 THEN RAISE EXCEPTION 'invalid incident' USING ERRCODE='22023'; END IF;
  SELECT p.organization_id INTO org FROM trainlive.class_session c JOIN trainlive.program p ON p.id=c.program_id WHERE c.id=p_class;
  IF org IS NULL THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
- INSERT INTO trainlive.privacy_incident_register(organization_id,incident_ref,title,severity,affected_categories,estimated_subjects,discovered_at,containment_summary,reported_by)
- VALUES(org,btrim(p_ref),btrim(p_title),p_severity,btrim(p_categories),p_estimated,p_discovered_at,btrim(p_summary),trainlive.claim_staff()) RETURNING id INTO iid;
+ INSERT INTO trainlive.privacy_incident_register(organization_id,incident_ref,title,severity,affected_categories,estimated_subjects,discovered_at,notification_deadline,containment_summary,reported_by)
+ VALUES(org,btrim(p_ref),btrim(p_title),p_severity,btrim(p_categories),p_estimated,p_discovered_at,p_discovered_at+interval '72 hours',btrim(p_summary),trainlive.claim_staff()) RETURNING id INTO iid;
  INSERT INTO trainlive.audit_log(actor_id,actor_role,class_id,action,target,payload_json)
  VALUES(trainlive.claim_staff(),'privacy_officer',p_class,'privacy.incident.create',iid::text,jsonb_build_object('severity',p_severity));
  RETURN iid;

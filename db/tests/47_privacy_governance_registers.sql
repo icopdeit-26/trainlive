@@ -1,25 +1,25 @@
 BEGIN;
 DO $$
 DECLARE
- c uuid; other_org uuid; other_program uuid; other_class uuid;
+ c uuid; org uuid; other_org uuid; other_program uuid; other_cv uuid; other_class uuid;
  maker uuid; checker uuid; auditor uuid;
  hold_id uuid; n1 uuid; n2 uuid; basis_id uuid; inc_id uuid;
  gov jsonb;
 BEGIN
- SELECT s.id INTO c FROM trainlive.class_session s WHERE s.batch_no='A' LIMIT 1;
+ SELECT s.id,p.organization_id INTO c,org FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.batch_no='A' LIMIT 1;
  IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
- INSERT INTO trainlive.organization(name) VALUES('PH58 Foreign Tenant') RETURNING id INTO other_org;
- INSERT INTO trainlive.program(organization_id,name) VALUES(other_org,'PH58 Foreign Program') RETURNING id INTO other_program;
- INSERT INTO trainlive.class_session(program_id,content_version_id,name,batch_no,session_date,join_code,status)
- SELECT other_program,content_version_id,'PH58 Foreign Class','PH58',current_date,'P58FOR','live'
- FROM trainlive.class_session WHERE id=c RETURNING id INTO other_class;
+ INSERT INTO trainlive.organization(name,slug) VALUES('PH58 Foreign Tenant','ph58-foreign-tenant') RETURNING id INTO other_org;
+ INSERT INTO trainlive.program(organization_id,code,title) VALUES(other_org,'PH58-FOREIGN','PH58 Foreign Program') RETURNING id INTO other_program;
+ INSERT INTO trainlive.content_version(program_id,version_no,status,published_at) VALUES(other_program,1,'published',now()) RETURNING id INTO other_cv;
+ INSERT INTO trainlive.class_session(program_id,content_version_id,name,batch_no,start_at,end_at,join_code,join_open_from,join_open_until,status)
+ VALUES(other_program,other_cv,'PH58 Foreign Class','PH58',now(),now()+interval '4 hours','P58FOR',now()-interval '1 hour',now()+interval '4 hours','live')
+ RETURNING id INTO other_class;
 
  INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('ph58-maker@example.invalid','PH58 Maker',true) RETURNING id INTO maker;
  INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('ph58-checker@example.invalid','PH58 Checker',true) RETURNING id INTO checker;
  INSERT INTO trainlive.staff_user(email,display_name) VALUES('ph58-auditor@example.invalid','PH58 Auditor') RETURNING id INTO auditor;
  INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,maker,'facilitator'),(c,checker,'facilitator'),(c,auditor,'observer');
- INSERT INTO trainlive.tenant_role_assignment(organization_id,staff_user_id,role_code,assigned_by)
- SELECT p.organization_id,auditor,'auditor',maker FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.id=c;
+ INSERT INTO trainlive.enterprise_tenant_staff_role(organization_id,staff_id,role_code,granted_by) VALUES(org,auditor,'auditor',maker);
 
  EXECUTE 'SET LOCAL ROLE trainlive_app';
  PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',maker::text,true),set_config('trainlive.participant_id','',true);

@@ -1,17 +1,18 @@
 BEGIN;
 DO $$
 DECLARE
- c uuid; org uuid; other_org uuid; other_program uuid; other_class uuid;
+ c uuid; org uuid; other_org uuid; other_program uuid; other_cv uuid; other_class uuid;
  maker uuid; checker uuid; learner uuid;
  r jsonb;
 BEGIN
  SELECT s.id,p.organization_id INTO c,org FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.batch_no='A' LIMIT 1;
  IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
- INSERT INTO trainlive.organization(name) VALUES('PH57 Foreign Tenant') RETURNING id INTO other_org;
- INSERT INTO trainlive.program(organization_id,name) VALUES(other_org,'PH57 Foreign Program') RETURNING id INTO other_program;
- INSERT INTO trainlive.class_session(program_id,content_version_id,name,batch_no,session_date,join_code,status)
- SELECT other_program,content_version_id,'PH57 Foreign Class','PH57',current_date,'P57FOR','live'
- FROM trainlive.class_session WHERE id=c RETURNING id INTO other_class;
+ INSERT INTO trainlive.organization(name,slug) VALUES('PH57 Foreign Tenant','ph57-foreign-tenant') RETURNING id INTO other_org;
+ INSERT INTO trainlive.program(organization_id,code,title) VALUES(other_org,'PH57-FOREIGN','PH57 Foreign Program') RETURNING id INTO other_program;
+ INSERT INTO trainlive.content_version(program_id,version_no,status,published_at) VALUES(other_program,1,'published',now()) RETURNING id INTO other_cv;
+ INSERT INTO trainlive.class_session(program_id,content_version_id,name,batch_no,start_at,end_at,join_code,join_open_from,join_open_until,status)
+ VALUES(other_program,other_cv,'PH57 Foreign Class','PH57',now(),now()+interval '4 hours','P57FOR',now()-interval '1 hour',now()+interval '4 hours','live')
+ RETURNING id INTO other_class;
 
  INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('ph57-maker@example.invalid','PH57 Maker',true) RETURNING id INTO maker;
  INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('ph57-checker@example.invalid','PH57 Checker',true) RETURNING id INTO checker;
