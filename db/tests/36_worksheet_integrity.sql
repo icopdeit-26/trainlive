@@ -14,6 +14,18 @@ BEGIN
  UPDATE trainlive.worksheet_submission SET data_json='{"answer":"final"}',status='submitted',submitted_at=now() WHERE id=s;
  GET DIAGNOSTICS affected=ROW_COUNT;
  IF affected<>1 THEN RAISE EXCEPTION 'valid draft submission rejected'; END IF;
+ -- Exercise the exact two-statement API retry path under the restricted role.
+ INSERT INTO trainlive.worksheet_submission(class_id,class_worksheet_id,participant_id,data_json,status,submitted_at)
+ VALUES(c,w,learner,'{"answer":"duplicate"}','submitted',now())
+ ON CONFLICT(class_id,class_worksheet_id,participant_id) DO NOTHING;
+ GET DIAGNOSTICS affected=ROW_COUNT;
+ IF affected<>0 THEN RAISE EXCEPTION 'duplicate insert unexpectedly succeeded'; END IF;
+ UPDATE trainlive.worksheet_submission SET data_json='{"answer":"duplicate"}',status='submitted',submitted_at=now()
+ WHERE class_id=c AND class_worksheet_id=w AND participant_id=learner AND status='draft';
+ GET DIAGNOSTICS affected=ROW_COUNT;
+ IF affected<>0 THEN RAISE EXCEPTION 'duplicate submit unexpectedly changed row'; END IF;
+ IF (SELECT data_json FROM trainlive.worksheet_submission WHERE id=s) IS DISTINCT FROM '{"answer":"final"}'::jsonb
+ THEN RAISE EXCEPTION 'duplicate submit changed final artifact'; END IF;
  UPDATE trainlive.worksheet_submission SET data_json='{"answer":"tampered"}' WHERE id=s;
  GET DIAGNOSTICS affected=ROW_COUNT;
  IF affected<>0 THEN RAISE EXCEPTION 'submitted worksheet modified'; END IF;
