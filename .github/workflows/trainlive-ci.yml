@@ -55,12 +55,16 @@ jobs:
         with:
           persist-credentials: false
       - name: Validate 470-ID UAT evidence ledger
+        id: gate_01
         run: node tools/trainlive/validate-uat-ledger.mjs
       - name: Check seed fidelity and shape
+        id: gate_02
         run: node tools/trainlive/validate-seed.mjs
       - name: Install database tooling
+        id: gate_03
         run: npm install --prefix tools/trainlive --no-audit --no-fund
       - name: Apply database migrations
+        id: gate_04
         run: |
           set -euo pipefail
           export LC_ALL=C
@@ -76,6 +80,7 @@ jobs:
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/12_enterprise_role_catalog.sql
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -v app_password=trainlive_ci_web_only -f deploy/hostinger/create-runtime-role.sql
       - name: Upgrade from tracked migration 022 with existing class data
+        id: gate_05
         shell: bash
         run: |
           set -euo pipefail
@@ -99,18 +104,24 @@ jobs:
           test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_item WHERE class_id='$id'")" = 17
           node tools/trainlive/db-setup.mjs migrate
       - name: Real-PostgreSQL RLS isolation tests
+        id: gate_06
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/01_rls_isolation.sql
       - name: Auto-LK2 and worksheet points isolation
+        id: gate_07
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/02_worksheet.sql
       - name: Distributed join throttle test
+        id: gate_08
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/03_join_throttle.sql
       - name: Shared office IP and per-class join limiter
+        id: gate_09
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/06_join_throttle_multiclass.sql
       - name: Seed v1 and v2 twice (idempotency and immutability)
+        id: gate_10
         run: |
           node tools/trainlive/seed.mjs
           node tools/trainlive/seed.mjs
       - name: db-setup runner idempotency, status and runtime preflight
+        id: gate_11
         run: |
           node tools/trainlive/db-setup.mjs migrate
           node tools/trainlive/db-setup.mjs status
@@ -119,6 +130,7 @@ jobs:
           if DATABASE_URL_APP="$DATABASE_URL_ADMIN" node tools/trainlive/db-setup.mjs verify; then
             echo "owner login unexpectedly accepted as runtime"; exit 1; fi
       - name: Prove that the backup restores to a disposable isolated PostgreSQL
+        id: gate_12
         shell: bash
         run: |
           set -euo pipefail
@@ -132,14 +144,17 @@ jobs:
             sh -c 'pg_dump "$DATABASE_URL_ADMIN" --format=custom' > "$dump"
           bash deploy/hostinger/restore-drill.sh "$dump"
       - name: Create two independent classes with the same master
+        id: gate_13
         run: |
           d="$(TZ=Asia/Makassar date +%F)"
           node tools/trainlive/create-class.mjs "$d" A > /tmp/trainlive-class-a.json
           node tools/trainlive/create-class.mjs "$d" B > /tmp/trainlive-class-b.json
           test "$(jq -r '.class_id' /tmp/trainlive-class-a.json)" != "$(jq -r '.class_id' /tmp/trainlive-class-b.json)"
       - name: Enterprise workspace authorization and assignment lifecycle
+        id: gate_14
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/13_enterprise_workspace.sql
       - name: Enterprise class flow and M01–M20 database security tests
+        id: gate_15
         shell: bash
         run: |
           set -euo pipefail
@@ -163,20 +178,28 @@ jobs:
           echo "PASS: $count enterprise SQL test files"
 
       - name: Staff OIDC binding, MFA-authorized class mapping and cross-class rejection
+        id: gate_16
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/04_staff_oidc.sql
       - name: Super Admin SSO route cannot grant access to unauthorized identities
+        id: gate_17
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/07_super_admin_sso_entry.sql
       - name: Branding is class-specific and only Super Admin can edit
+        id: gate_18
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/08_class_branding.sql
       - name: LMS tenant isolation and Super Admin catalog controls
+        id: gate_19
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/09_lms_catalog.sql
       - name: LMS published learning, enrollment and progress isolation
+        id: gate_20
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/10_lms_learning.sql
       - name: Trainer can customize class training theme while observer is denied
+        id: gate_21
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/11_trainer_training_theme.sql
       - name: Production preflight validates restricted runtime, RLS and published seed
+        id: gate_22
         run: psql "$DATABASE_URL_APP" -v ON_ERROR_STOP=1 -f db/tests/05_production_preflight.sql
       - name: Typecheck and build Next.js application
+        id: gate_23
         run: |
           npm ci --prefix apps/trainlive --no-audit --no-fund
           npm run typecheck --prefix apps/trainlive
@@ -197,6 +220,7 @@ jobs:
           node --experimental-strip-types apps/trainlive/tests/repo-security-audit.mjs
           npm run build --prefix apps/trainlive
       - name: Admin login page is served without a class ID
+        id: gate_24
         run: |
           node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3350 > /tmp/trainlive-admin-login.log 2>&1 &
           pid=$!
@@ -220,6 +244,7 @@ jobs:
           echo 'PASS: default-off LMS routes and APIs are hidden'
           echo 'PASS: standalone admin entry route'
       - name: Local TOTP entry and disabled-mode fail-closed regression
+        id: gate_25
         shell: bash
         run: |
           set -euo pipefail
@@ -249,6 +274,7 @@ jobs:
             trap - EXIT
           done
       - name: Hostinger VPS Compose contract and container builds
+        id: gate_26
         run: |
           docker compose --env-file deploy/hostinger/hostinger.env.example -f deploy/hostinger/compose.yaml -f deploy/hostinger/compose.shared-proxy.yaml config --format json | jq -e '.services.app.ports | length == 1 and all(.[]; .host_ip == "127.0.0.1")' >/dev/null
           bash -n deploy/hostinger/bootstrap.sh
@@ -277,6 +303,7 @@ jobs:
           docker build -f deploy/hostinger/Dockerfile -t trainlive-hostinger-app-ci .
           docker build -f deploy/hostinger/Dockerfile.tools -t trainlive-hostinger-tools-ci .
       - name: Hostinger production denies manual staff JWT even without VERCEL_ENV
+        id: gate_27
         shell: bash
         run: |
           set -euo pipefail
@@ -306,13 +333,16 @@ jobs:
             jq -e '.configured==true and .manualAllowed==false and .authenticated==false'
           echo "PASS: real-domain Hostinger production rejects staff JWT bearer and requires SSO/MFA"
       - name: Block high and critical production dependency vulnerabilities
+        id: gate_28
         run: |
           # npm ci validates the committed lockfile. Fail on high or critical findings.
           node -e "const p=require('./apps/trainlive/package-lock.json').packages; for(const [k,v] of Object.entries(p)) if(k.endsWith('/postcss') && v.version !== '8.5.33') throw Error('Unexpected PostCSS version '+v.version)"
           npm audit --prefix apps/trainlive --omit=dev --audit-level=high
       - name: Block high and critical training-tool dependency vulnerabilities
+        id: gate_29
         run: npm audit --prefix tools/trainlive --omit=dev --audit-level=high
       - name: Staff report and CSV export are class-bound
+        id: gate_30
         shell: bash
         run: |
           set -euo pipefail
@@ -455,6 +485,7 @@ jobs:
           test "$denied" = "403"
           echo "PASS: observer permissions are read-only"
       - name: REST cross-class token smoke test
+        id: gate_31
         shell: bash
         run: |
           set -euo pipefail
@@ -487,6 +518,7 @@ jobs:
           node tools/trainlive/test-uat-auth-tenant.mjs http://localhost:3333 "$a_id" "$b_id" "$a_code" /tmp/trainlive-cookies.txt
 
       - name: Concurrent 25-seat class acceptance
+        id: gate_32
         shell: bash
         run: |
           set -euo pipefail
@@ -503,6 +535,7 @@ jobs:
           node tools/trainlive/test-capacity.mjs http://localhost:3337 "$code"
 
       - name: 600 concurrent synthetic joins across 24 isolated classes on one office IP
+        id: gate_33
         shell: bash
         timeout-minutes: 10
         run: |
@@ -525,6 +558,7 @@ jobs:
             http://localhost:3338 /tmp/trainlive-perf-codes.json
 
       - name: 25 real-browser synthetic participants and facilitator acceptance
+        id: gate_34
         shell: bash
         timeout-minutes: 15
         run: |
@@ -557,6 +591,7 @@ jobs:
             "$class_id" "$join_code" /tmp/trainlive-browser-staff-token "$other_id"
 
       - name: Distributed SSE acceptance across two application processes
+        id: gate_35
         shell: bash
         timeout-minutes: 5
         run: |
@@ -583,6 +618,7 @@ jobs:
           node tools/trainlive/test-distributed-sse.mjs http://localhost:3356 http://localhost:3357 "$class_id" "$join_code" "$token_file"
 
       - name: Distributed SSE three-class 90-subscriber acceptance
+        id: gate_36
         shell: bash
         timeout-minutes: 8
         run: |
@@ -613,6 +649,7 @@ jobs:
           node tools/trainlive/test-distributed-multiclass.mjs http://localhost:3358 http://localhost:3359 "$fixture.json"
 
       - name: 3 parallel classes x 30+ participants — full session API simulation and browser UAT
+        id: gate_37
         shell: bash
         timeout-minutes: 20
         run: |
@@ -647,6 +684,7 @@ jobs:
           node tools/trainlive/test-ui-multiclass.mjs http://localhost:3342 /tmp/trainlive-multiclass-UI.json 32 2
 
       - name: M01–M05 enterprise browser core acceptance
+        id: gate_38
         shell: bash
         timeout-minutes: 8
         run: |
@@ -670,6 +708,7 @@ jobs:
           node tools/trainlive/test-enterprise-b01-b04.mjs http://localhost:3345 "$id" "$other" "$token_file"
 
       - name: 600 synthetic participants across 20 full-session classes
+        id: gate_39
         shell: bash
         timeout-minutes: 30
         run: |
@@ -700,3 +739,100 @@ jobs:
           jq -s . "$fixture" > "$fixture.json"
           trap 'kill "$pid" 2>/dev/null || true; rm -f "$fixture" "$fixture.json"' EXIT
           node tools/trainlive/test-multiclass-sim.mjs http://localhost:3346 "$fixture.json" 30
+
+      - name: Record sanitized CI gate outcomes
+        if: ${{ always() }}
+        shell: bash
+        env:
+          GATE_01: ${{ steps.gate_01.outcome }}
+          GATE_02: ${{ steps.gate_02.outcome }}
+          GATE_03: ${{ steps.gate_03.outcome }}
+          GATE_04: ${{ steps.gate_04.outcome }}
+          GATE_05: ${{ steps.gate_05.outcome }}
+          GATE_06: ${{ steps.gate_06.outcome }}
+          GATE_07: ${{ steps.gate_07.outcome }}
+          GATE_08: ${{ steps.gate_08.outcome }}
+          GATE_09: ${{ steps.gate_09.outcome }}
+          GATE_10: ${{ steps.gate_10.outcome }}
+          GATE_11: ${{ steps.gate_11.outcome }}
+          GATE_12: ${{ steps.gate_12.outcome }}
+          GATE_13: ${{ steps.gate_13.outcome }}
+          GATE_14: ${{ steps.gate_14.outcome }}
+          GATE_15: ${{ steps.gate_15.outcome }}
+          GATE_16: ${{ steps.gate_16.outcome }}
+          GATE_17: ${{ steps.gate_17.outcome }}
+          GATE_18: ${{ steps.gate_18.outcome }}
+          GATE_19: ${{ steps.gate_19.outcome }}
+          GATE_20: ${{ steps.gate_20.outcome }}
+          GATE_21: ${{ steps.gate_21.outcome }}
+          GATE_22: ${{ steps.gate_22.outcome }}
+          GATE_23: ${{ steps.gate_23.outcome }}
+          GATE_24: ${{ steps.gate_24.outcome }}
+          GATE_25: ${{ steps.gate_25.outcome }}
+          GATE_26: ${{ steps.gate_26.outcome }}
+          GATE_27: ${{ steps.gate_27.outcome }}
+          GATE_28: ${{ steps.gate_28.outcome }}
+          GATE_29: ${{ steps.gate_29.outcome }}
+          GATE_30: ${{ steps.gate_30.outcome }}
+          GATE_31: ${{ steps.gate_31.outcome }}
+          GATE_32: ${{ steps.gate_32.outcome }}
+          GATE_33: ${{ steps.gate_33.outcome }}
+          GATE_34: ${{ steps.gate_34.outcome }}
+          GATE_35: ${{ steps.gate_35.outcome }}
+          GATE_36: ${{ steps.gate_36.outcome }}
+          GATE_37: ${{ steps.gate_37.outcome }}
+          GATE_38: ${{ steps.gate_38.outcome }}
+          GATE_39: ${{ steps.gate_39.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir -p ci-evidence
+          report=ci-evidence/gate-outcomes.tsv
+          printf 'gate\tname\toutcome\n' > "$report"
+          printf '%s\t%s\t%s\n' 'gate_01' 'Validate 470-ID UAT evidence ledger' "$GATE_01" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_02' 'Check seed fidelity and shape' "$GATE_02" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_03' 'Install database tooling' "$GATE_03" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_04' 'Apply database migrations' "$GATE_04" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_05' 'Upgrade from tracked migration 022 with existing class data' "$GATE_05" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_06' 'Real-PostgreSQL RLS isolation tests' "$GATE_06" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_07' 'Auto-LK2 and worksheet points isolation' "$GATE_07" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_08' 'Distributed join throttle test' "$GATE_08" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_09' 'Shared office IP and per-class join limiter' "$GATE_09" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_10' 'Seed v1 and v2 twice (idempotency and immutability)' "$GATE_10" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_11' 'db-setup runner idempotency, status and runtime preflight' "$GATE_11" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_12' 'Prove that the backup restores to a disposable isolated PostgreSQL' "$GATE_12" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_13' 'Create two independent classes with the same master' "$GATE_13" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_14' 'Enterprise workspace authorization and assignment lifecycle' "$GATE_14" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_15' 'Enterprise class flow and M01–M20 database security tests' "$GATE_15" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_16' 'Staff OIDC binding, MFA-authorized class mapping and cross-class rejection' "$GATE_16" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_17' 'Super Admin SSO route cannot grant access to unauthorized identities' "$GATE_17" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_18' 'Branding is class-specific and only Super Admin can edit' "$GATE_18" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_19' 'LMS tenant isolation and Super Admin catalog controls' "$GATE_19" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_20' 'LMS published learning, enrollment and progress isolation' "$GATE_20" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_21' 'Trainer can customize class training theme while observer is denied' "$GATE_21" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_22' 'Production preflight validates restricted runtime, RLS and published seed' "$GATE_22" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_23' 'Typecheck and build Next.js application' "$GATE_23" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_24' 'Admin login page is served without a class ID' "$GATE_24" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_25' 'Local TOTP entry and disabled-mode fail-closed regression' "$GATE_25" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_26' 'Hostinger VPS Compose contract and container builds' "$GATE_26" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_27' 'Hostinger production denies manual staff JWT even without VERCEL_ENV' "$GATE_27" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_28' 'Block high and critical production dependency vulnerabilities' "$GATE_28" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_29' 'Block high and critical training-tool dependency vulnerabilities' "$GATE_29" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_30' 'Staff report and CSV export are class-bound' "$GATE_30" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_31' 'REST cross-class token smoke test' "$GATE_31" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_32' 'Concurrent 25-seat class acceptance' "$GATE_32" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_33' '600 concurrent synthetic joins across 24 isolated classes on one office IP' "$GATE_33" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_34' '25 real-browser synthetic participants and facilitator acceptance' "$GATE_34" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_35' 'Distributed SSE acceptance across two application processes' "$GATE_35" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_36' 'Distributed SSE three-class 90-subscriber acceptance' "$GATE_36" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_37' '3 parallel classes x 30+ participants — full session API simulation and browser UAT' "$GATE_37" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_38' 'M01–M05 enterprise browser core acceptance' "$GATE_38" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_39' '600 synthetic participants across 20 full-session classes' "$GATE_39" >> "$report"
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload sanitized CI gate evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trainlive-gate-outcomes-${{ github.run_attempt }}
+          path: ci-evidence/gate-outcomes.tsv
+          retention-days: 14
+          if-no-files-found: error
