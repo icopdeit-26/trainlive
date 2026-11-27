@@ -90,7 +90,11 @@ jobs:
           test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_session WHERE id='$id'")" = 1
           node tools/trainlive/db-setup.mjs migrate
           node tools/trainlive/db-setup.mjs status
-          test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = 60
+          # Require every migration in the checkout, including future additive migrations.
+          shopt -s nullglob
+          migrations=(db/migrations/[0-9][0-9][0-9]_*.sql)
+          test "${#migrations[@]}" -ge 60
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = "${#migrations[@]}"
           test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_session WHERE id='$id'")" = 1
           test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_item WHERE class_id='$id'")" = 17
           node tools/trainlive/db-setup.mjs migrate
