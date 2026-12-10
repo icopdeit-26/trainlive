@@ -21,30 +21,21 @@ import crypto from 'node:crypto';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
+import { buildPgClientConfig } from './pg-client.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const migrationsDir = resolve(here, '../../db/migrations');
-const LOOPBACK = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
-const SSL_PARAMS = ['sslmode', 'ssl', 'sslcert', 'sslkey', 'sslrootcert', 'sslnegotiation', 'uselibpqcompat'];
 // Deterministic 64-bit PostgreSQL advisory lock key to serialize concurrent deployments.
 const MIGRATION_ADVISORY_LOCK_KEY = '6174202601';
 
 function fail(msg) { console.error('ERROR:', msg); process.exit(1); }
 
 function clientConfig(name) {
-  const raw = process.env[name];
-  if (!raw) fail(`${name} is required`);
-  let url;
-  try { url = new URL(raw); } catch { fail(`${name} is not a valid URL`); }
-  for (const p of SSL_PARAMS) url.searchParams.delete(p);
-  const explicit = process.env.TRAINLIVE_DB_SSL;
-  if (explicit && !['verify-full', 'require', 'disable'].includes(explicit))
-    fail('TRAINLIVE_DB_SSL must be verify-full, require or disable');
-  const mode = explicit || (LOOPBACK.has(url.hostname.toLowerCase()) ? 'disable' : 'verify-full');
-  const ca = process.env.TRAINLIVE_DB_CA_CERT?.trim().replace(/\\n/g, '\n') ||
-    (process.env.TRAINLIVE_DB_CA_CERT_FILE ? fs.readFileSync(process.env.TRAINLIVE_DB_CA_CERT_FILE, 'utf8') : undefined);
-  const ssl = mode === 'disable' ? false : mode === 'require' ? { rejectUnauthorized: false } : { rejectUnauthorized: true, ca };
-  return { cfg: { connectionString: url.toString(), ssl, connectionTimeoutMillis: 10000, application_name: 'trainlive-db-setup' }, mode, host: url.hostname };
+  try {
+    return buildPgClientConfig(name, 'trainlive-db-setup');
+  } catch (e) {
+    fail(e.message);
+  }
 }
 
 async function connect(name) {

@@ -30,8 +30,8 @@ if(command==='--create-class'){
  capacity=Number(capacityRaw);
  if(!Number.isInteger(capacity)||capacity<1||capacity>40)throw Error('Pilot capacity must be 1..40');
 }
-const {default:pg}=await import('pg');
-const db=new pg.Client({connectionString:process.env.DATABASE_URL_ADMIN});
+const { createPgClient } = await import('./pg-client.mjs');
+const db = await createPgClient('DATABASE_URL_ADMIN', 'trainlive-seed-rbap');
 await db.connect();
 try{
  await db.query('BEGIN');

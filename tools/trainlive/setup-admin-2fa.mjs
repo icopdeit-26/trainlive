@@ -6,7 +6,7 @@
 //   node tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@domain.id --password-stdin
 //   node tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@domain.id --reset-2fa
 import { randomBytes, scryptSync } from 'node:crypto';
-import pg from 'pg';
+import { createPgClient } from './pg-client.mjs';
 
 const [classId, emailRaw, mode, ...extra] = process.argv.slice(2);
 if (!classId || !emailRaw || extra.length || !['--password-stdin','--reset-2fa'].includes(mode)) {
@@ -42,7 +42,7 @@ function hashPassword(plain) {
   return `scrypt$${N}$${r}$${p}$${salt.toString('hex')}$${derived.toString('hex')}`;
 }
 
-const db = new pg.Client({ connectionString: process.env.DATABASE_URL_ADMIN });
+const db = await createPgClient('DATABASE_URL_ADMIN', 'trainlive-setup-admin-2fa');
 await db.connect();
 try {
   await db.query('BEGIN');

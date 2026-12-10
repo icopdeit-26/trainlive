@@ -1,13 +1,13 @@
 // Read-only trusted operator check. Never emits join code, participant PII or DB credentials.
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import pg from 'pg';
+import { createPgClient } from './pg-client.mjs';
 const [classId,emailRaw]=process.argv.slice(2);
 assert.match(classId||'',/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
 if(emailRaw&&!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailRaw))throw Error('Invalid facilitator email');
 if(!process.env.DATABASE_URL_ADMIN)throw Error('Trusted maintenance database connection required');
 const seed=JSON.parse(readFileSync(new URL('../../seed/rbap-erm-red-bnt.v1.json',import.meta.url),'utf8'));
-const db=new pg.Client({connectionString:process.env.DATABASE_URL_ADMIN});
+const db=await createPgClient('DATABASE_URL_ADMIN','trainlive-inspect-rbap');
 await db.connect();
 try{
  await db.query('BEGIN READ ONLY');

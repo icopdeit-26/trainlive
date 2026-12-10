@@ -69,3 +69,38 @@ After staging deployment with its separate database and credentials, no private 
 bash deploy/hostinger/smoke.sh --domain staging-trainlive.rtiinstitute.id
 ```
 After the approved production release, run the same command for trainlive.rtiinstitute.id. This probes DNS/TLS, exact HTTP redirect, root UI, security headers, admin page, certificate page, disabled LMS and health ready:true/no-store. Failure is NO-GO; passing is technical smoke only, not a real staff MFA or performance acceptance. Mock HTTP contract test is part of CI. The existing no-argument VPS smoke mode remains supported.
+
+### Cross-platform Node.js operator commands (Windows PowerShell / Linux / macOS)
+When operating from a Windows workstation without Bash/curl/psql, use the pure Node.js operator tools (all database tools enforce `TRAINLIVE_DB_SSL=verify-full` automatically for non-loopback hosts via `tools/trainlive/pg-client.mjs`):
+```powershell
+# 1. Install operator DB dependencies (no devDependencies)
+npm.cmd install --prefix tools/trainlive --omit=dev --no-audit --no-fund
+
+# 2. Validate hPanel runtime variables locally (never commit or paste secrets into chat;
+#    never copy DATABASE_URL_ADMIN into Hostinger hPanel)
+node tools/trainlive/business-preflight.mjs --check-env
+
+# 3. Inspect Neon migration ledger & runtime role readiness (read-only)
+node tools/trainlive/business-preflight.mjs --check-db
+
+# 4. After verified encrypted backup & restore drill, run migrations + seeds + verify:
+node tools/trainlive/db-setup.mjs status
+node tools/trainlive/db-setup.mjs migrate
+node tools/trainlive/seed.mjs
+node tools/trainlive/seed-rbap.mjs --publish
+node tools/trainlive/db-setup.mjs verify
+
+# 5. Provision Super Admin password via protected stdin (no echo, no argv secret):
+$sec = Read-Host -AsSecureString "Approved admin password"
+$bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($sec)
+try {
+  [Runtime.InteropServices.Marshal]::PtrToStringAuto($bstr) |
+    node tools/trainlive/setup-admin-2fa.mjs $CLASS_ID $APPROVED_ADMIN_EMAIL --password-stdin
+} finally {
+  [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
+}
+
+# 6. Public production/staging smoke probe (no private env file or secrets required):
+node tools/trainlive/business-smoke.mjs --domain trainlive.rtiinstitute.id
+```
+Note: `business-smoke.mjs` is technical smoke verification only; real MFA admin login/logout, class isolation, and verified offsite encrypted backup/restore remain mandatory before opening participant access.

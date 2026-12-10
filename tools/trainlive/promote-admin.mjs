@@ -1,12 +1,12 @@
 // Trusted operator only; DO NOT expose as a public API or run using the web role.
 // A facilitator must already have an approved, MFA-backed SSO identity on a class.
 // The promotion requires a DB migration-owner connection and is auditable.
-import pg from 'pg';
+import { createPgClient } from './pg-client.mjs';
 const [classId,email,confirmation]=process.argv.slice(2);
 if(!classId||!email||confirmation!=='APPROVE-TRAINLIVE-SUPER-ADMIN')
  throw Error('Usage: node promote-admin.mjs CLASS_UUID approved-email APPROVE-TRAINLIVE-SUPER-ADMIN');
 if(!process.env.DATABASE_URL_ADMIN)throw Error('DATABASE_URL_ADMIN required');
-const db=new pg.Client({connectionString:process.env.DATABASE_URL_ADMIN});
+const db=await createPgClient('DATABASE_URL_ADMIN','trainlive-promote-admin');
 await db.connect();
 try{
  await db.query('BEGIN');

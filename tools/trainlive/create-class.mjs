@@ -1,5 +1,5 @@
-import pg from 'pg';
 import { randomInt } from 'node:crypto';
+import { createPgClient } from './pg-client.mjs';
 if (!process.env.DATABASE_URL_ADMIN) throw new Error('DATABASE_URL_ADMIN required');
 const [date,batch,name] = process.argv.slice(2);
 if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date) || !batch) {
@@ -10,7 +10,7 @@ if (Number.isNaN(start.getTime()) || start.toISOString().slice(0,10)!==date) thr
 // Seats per class; 40 covers a 30+ participant class plus re-joins on a new device.
 const capacity=Number(process.env.TRAINLIVE_CLASS_CAPACITY||40);
 if(!Number.isInteger(capacity)||capacity<1||capacity>10000)throw new Error('TRAINLIVE_CLASS_CAPACITY must be 1..10000');
-const db = new pg.Client({connectionString:process.env.DATABASE_URL_ADMIN});
+const db = await createPgClient('DATABASE_URL_ADMIN', 'trainlive-create-class');
 await db.connect();
 const alphabet='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const code=()=>Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');

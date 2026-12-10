@@ -319,6 +319,10 @@ jobs:
           bash deploy/hostinger/test-business-smoke.sh
           bash -n deploy/hostinger/upgrade.sh
           node --check tools/trainlive/assign-staff.mjs
+          node --check tools/trainlive/pg-client.mjs
+          node --check tools/trainlive/business-smoke.mjs
+          node --check tools/trainlive/business-preflight.mjs
+          node tools/trainlive/test-business-operator.mjs
           docker compose --env-file deploy/hostinger/hostinger.env.example \
             -f deploy/hostinger/compose.yaml config --quiet
           # Validate two-network architecture without printing secrets.

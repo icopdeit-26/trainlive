@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { resolve, dirname } from 'node:path';
-import pg from 'pg';
+import { createPgClient } from './pg-client.mjs';
 
 // Publishes every seed/customer-trust-challenge.vN.json in version order.
 // A published version is immutable: re-running only verifies it byte-for-byte.
@@ -15,7 +15,7 @@ const versions = fs.readdirSync(seedDir)
   .sort((a, b) => a.no - b.no);
 if (!versions.length) throw new Error('No seed versions found');
 if (!process.env.DATABASE_URL_ADMIN) throw new Error('DATABASE_URL_ADMIN required');
-const db = new pg.Client({connectionString:process.env.DATABASE_URL_ADMIN});
+const db = await createPgClient('DATABASE_URL_ADMIN', 'trainlive-seed');
 await db.connect();
 try {
  for (const { no, content } of versions) {

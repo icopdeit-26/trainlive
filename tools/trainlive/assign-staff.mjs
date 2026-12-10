@@ -1,6 +1,6 @@
 // Production-safe operator provisioning: assigns class staff WITHOUT generating JWTs.
 // Actual login requires a verified OIDC issuer, MFA and a matching class assignment.
-import pg from 'pg';
+import { createPgClient } from './pg-client.mjs';
 const [classId,rawEmail,role='facilitator',displayName='Facilitator'] = process.argv.slice(2);
 const email=rawEmail?.trim().toLowerCase();
 if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(classId||'') ||
@@ -10,7 +10,7 @@ if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
   throw Error('Usage: node assign-staff.mjs CLASS_UUID verified-staff-email [facilitator|cohost|observer] [display-name]');
 }
 if (!process.env.DATABASE_URL_ADMIN) throw Error('DATABASE_URL_ADMIN required');
-const db=new pg.Client({connectionString:process.env.DATABASE_URL_ADMIN});
+const db = await createPgClient('DATABASE_URL_ADMIN', 'trainlive-assign-staff');
 await db.connect();
 try {
   await db.query('BEGIN');
