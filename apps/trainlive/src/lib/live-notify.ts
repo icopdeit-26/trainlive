@@ -26,7 +26,13 @@ export function ensureNotifyBridge():Promise<boolean>{
    const direct=process.env.DATABASE_URL_NOTIFY||process.env.DATABASE_URL_APP;
    if(!direct)throw Error('Notification connection is not configured');
    const url=new URL(direct);
+   const runtime=new URL(process.env.DATABASE_URL_APP||'');
    if(url.hostname.includes('-pooler.'))throw Error('LISTEN requires a direct endpoint');
+   // Do not silently use a privileged owner or a different database.
+   if(url.username!==runtime.username||url.pathname!==runtime.pathname)
+    throw Error('Notification identity must match restricted runtime identity');
+   if(url.hostname!==runtime.hostname.replace('-pooler.','.'))
+    throw Error('Notification endpoint must match runtime compute');
    client=new Client({...runtimePoolConfig(direct),application_name:'trainlive-event-listener'});
    client.on('error',disconnect);
    client.on('end',()=>{ended=true;if(state.client===client){state.client=undefined;state.retryAt=Date.now()+5000;}});
