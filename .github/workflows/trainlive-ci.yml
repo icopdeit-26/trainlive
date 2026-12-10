@@ -59,7 +59,9 @@ jobs:
         run: node tools/trainlive/validate-uat-ledger.mjs
       - name: Check seed fidelity and shape
         id: gate_02
-        run: node tools/trainlive/validate-seed.mjs
+        run: |
+          node tools/trainlive/validate-seed.mjs
+          node tools/trainlive/seed-rbap.mjs --validate
       - name: Install database tooling
         id: gate_03
         run: npm install --prefix tools/trainlive --no-audit --no-fund
