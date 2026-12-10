@@ -709,6 +709,7 @@ jobs:
             id="$(jq -r .class_id <<<"$c")"
             code="$(jq -r .join_code <<<"$c")"
             tok="$(node tools/trainlive/provision-facilitator.mjs "$id" "rbap-ui-$n@example.invalid" "RBAP facilitator" --leave-scheduled | tail -n 1)"
+            node tools/trainlive/inspect-rbap-pilot.mjs "$id" "rbap-ui-$n@example.invalid"
             jq -nc --arg i "$id" --arg c "$code" --arg t "$tok" '{class_id:$i,join_code:$c,staff_token:$t}' >> "$fixture"
           done
           jq -s . "$fixture" > "$fixture.json"
