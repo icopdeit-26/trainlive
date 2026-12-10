@@ -9,12 +9,15 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {chromium} from 'playwright';
 
-const [base,classesPath,totalArg='34',browserArg='3']=process.argv.slice(2);
+const [base,classesPath,totalArg='34',browserArg='3',program='ctc']=process.argv.slice(2);
+if(!['ctc','rbap'].includes(program))throw Error('Unknown program');
+const isRbap=program==='rbap';
+if(isRbap&&process.env.CI!=='true')throw Error('RBAP browser UAT requires disposable CI');
 if(!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base||'')||!classesPath)
  throw Error('Usage: node test-ui-multiclass.mjs http://localhost:PORT classes.json [TOTAL] [BROWSER]');
 const classes=JSON.parse(readFileSync(classesPath,'utf8'));
 const TOTAL=Number(totalArg),BROWSER=Number(browserArg);
-const seed=JSON.parse(readFileSync(new URL('../../seed/customer-trust-challenge.v2.json',import.meta.url),'utf8'));
+const seed=JSON.parse(readFileSync(new URL(isRbap?'../../seed/rbap-erm-red-bnt.v1.json':'../../seed/customer-trust-challenge.v2.json',import.meta.url),'utf8'));
 const L='ABCDEFGHIJ'.split('');
 const log=(...a)=>console.log(new Date().toISOString().slice(11,19),...a);
 const checks=new Map();const pass=name=>checks.set(name,(checks.get(name)||0)+1);
@@ -46,8 +49,13 @@ async function participantJoin(ctx,cls,n){
  await page.locator('#display-name').fill('Browser '+cls.n+'-'+n);
  await page.locator('#unit-name').fill('Cabang UI '+cls.n);
  await page.locator('form input[type=checkbox]').check();
+ // Arm the response observer before clicking; distinguish join rejection from navigation failure.
+ const joinResponse=page.waitForResponse(r=>new URL(r.url()).pathname==='/api/join'&&r.request().method()==='POST');
  await page.getByRole('button',{name:'Gabung Kelas'}).click();
- await page.waitForURL(u=>u.pathname==='/class/'+cls.class_id);
+ const joined=await joinResponse;
+ assert.equal(joined.status(),200,'class '+cls.n+' browser '+n+' join HTTP '+joined.status());
+ await page.waitForURL(u=>u.pathname==='/class/'+cls.class_id,{waitUntil:'domcontentloaded'});
+ // The participant page and its authenticated activity view are still asserted below.
  pass('peserta: form gabung + redirect kelas');
  // Tabs and shortcuts.
  // Wait for hydration and initial data before interacting with SSR tab controls.
@@ -56,8 +64,8 @@ async function participantJoin(ctx,cls,n){
  await page.getByRole('heading',{name:'Rundown aktivitas'}).waitFor();
  const rundown=await page.locator('main ol').innerText();
  assert.ok(!/POLL-TRUST-BREAKER|CHAT-WARMUP|\bEVAL\b/.test(rundown),'raw item key shown in rundown');
- assert.ok(rundown.includes('Kuis Trust Equation'),'TE1 missing from rundown');
- pass('peserta: tab Rundown (17 aktivitas, judul lengkap)');
+ assert.ok(rundown.includes(isRbap?seed.items.find(x=>x.key==='BNT-Q1').title:'Kuis Trust Equation'),'program activity missing from rundown');
+ pass('peserta: tab Rundown ('+seed.items.length+' aktivitas, judul lengkap)');
  await page.getByRole('tab',{name:'Skor'}).click();
  await page.getByRole('heading',{name:'Papan Skor Kelas'}).waitFor();pass('peserta: tab Skor');
  await page.getByRole('tab',{name:'Aktivitas'}).click();pass('peserta: tab Aktivitas');
@@ -111,11 +119,11 @@ async function runClass(cls,idx){
  await clickWhenEnabled(host.getByRole('button',{name:'Mulai kelas'}));
  await host.locator('.facilitator-status-pill').getByText('Berlangsung').waitFor();pass('fasilitator: Mulai kelas');
  // Search + filter.
- await host.getByPlaceholder('Judul, kode, modul…').fill('Kasus 3');
+ await host.getByPlaceholder('Judul, kode, modul…').fill(isRbap?'BNT-Q1':'Kasus 3');
  assert.equal(await host.locator('article.facilitator-item').count(),1);
  await host.getByPlaceholder('Judul, kode, modul…').fill('');
  await host.locator('select').first().selectOption('idle');
- assert.equal(await host.locator('article.facilitator-item').count(),17);
+ assert.equal(await host.locator('article.facilitator-item').count(),seed.items.length);
  await host.locator('select').first().selectOption('all');pass('fasilitator: Cari aktivitas + filter status');
 
  const contexts=[];const pages=[];
@@ -165,13 +173,13 @@ async function runClass(cls,idx){
   }
   pass(`alur ${meta.key} (${item.type}): Buka → jawab UI+API → Lihat hasil → Tutup${item.type==='single_choice'||item.type==='test'?' → Bahas':''}`);
  }
- log(C,'17 aktivitas selesai');
+ log(C,seed.items.length+' aktivitas selesai');
 
  // Worksheets in the browser: every LK button, draft, submit, add/remove initiative.
  const wp=pages[0];
  await wp.getByRole('link',{name:/Lembar kerja/}).click();
  await wp.waitForURL(u=>u.pathname.endsWith('/worksheets'));
- for(const key of ['LK1','LK3','LK4','LK5','LK2']){
+ for(const key of (isRbap?seed.worksheets.map(w=>w.key):['LK1','LK3','LK4','LK5','LK2'])){
   await wp.getByRole('button',{name:new RegExp('^'+key)}).click();
   if(key==='LK2'){await wp.getByText(/RF1|Red Flag/).first().waitFor();pass('peserta: LK2 otomatis tampil');continue;}
   const form=wp.locator('main');
@@ -206,6 +214,7 @@ async function runClass(cls,idx){
  await host.getByText('Peserta terdaftar').waitFor();
  const reportText=await host.locator('main').innerText();
  assert.ok(reportText.includes(String(TOTAL)),C+' report participant count');pass('fasilitator: Muat laporan');
+ if(isRbap){assert.ok(reportText.includes('Normalized gain'),'RBAP trainer report metric missing');pass('fasilitator: RBAP normalized gain visible');}
  for(const fmt of ['CSV','Excel','PDF']){
   const [dl]=await Promise.all([host.waitForEvent('download'),host.getByRole('button',{name:fmt,exact:true}).click()]);
   assert.ok((await dl.path())&&dl.suggestedFilename().includes(cls.class_id));pass('fasilitator: unduh '+fmt);
