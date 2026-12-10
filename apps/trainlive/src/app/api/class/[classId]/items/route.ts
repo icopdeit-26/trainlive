@@ -29,14 +29,14 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
     type Context={branding:{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}|null;participant:{displayName:string;unit:string}|null};
     const joined=(await db.query<Row & Context>(
      `WITH items AS (
-        SELECT id,item_key,type,module_no,slide_ref,order_no,payload,hidden,state,timer_sec,opened_at,closed_at
+        SELECT class_id AS scope_id,id,item_key,type,module_no,slide_ref,order_no,payload,hidden,state,timer_sec,opened_at,closed_at
         FROM trainlive.class_item WHERE class_id=$1
        ), context AS (
-        SELECT jsonb_build_object('clientName',c.client_name,'trainingTitle',c.training_title,'trainingSubtitle',c.training_subtitle,'themePreset',c.theme_preset) AS branding,
+        SELECT c.id AS scope_id,jsonb_build_object('clientName',c.client_name,'trainingTitle',c.training_title,'trainingSubtitle',c.training_subtitle,'themePreset',c.theme_preset) AS branding,
          CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('displayName',p.display_name,'unit',p.unit) END AS participant
         FROM trainlive.class_session c LEFT JOIN trainlive.participant p ON p.class_id=c.id AND p.id=$2::uuid WHERE c.id=$1
        )
-       SELECT items.*,context.branding,context.participant FROM items FULL JOIN context ON true ORDER BY items.order_no`,
+       SELECT items.id,items.item_key,items.type,items.module_no,items.slide_ref,items.order_no,items.payload,items.hidden,items.state,items.timer_sec,items.opened_at,items.closed_at,context.branding,context.participant FROM items FULL JOIN context USING (scope_id) ORDER BY items.order_no`,
      [classId,session.kind==='participant'?session.participantId:null])).rows;
     const branding=joined[0]?.branding??undefined;
     const participant=joined[0]?.participant??undefined;
