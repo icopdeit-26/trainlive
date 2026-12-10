@@ -12,7 +12,7 @@ await db.connect();
 try{
  await db.query('BEGIN READ ONLY');
  const row=(await db.query(`
- SELECT c.id,c.status,c.timezone,c.capacity,c.start_at,c.end_at,c.join_open_from,c.join_open_until,
+ SELECT c.id,c.status,c.timezone,c.capacity,c.start_at,c.end_at,c.join_open_from,c.join_open_until,c.client_name,c.training_title,
  p.code,o.slug,v.status version_status,v.source_yaml,
  (SELECT count(*)::int FROM trainlive.class_item i WHERE i.class_id=c.id) items,
  (SELECT count(*)::int FROM trainlive.class_worksheet w WHERE w.class_id=c.id) worksheets,
@@ -33,6 +33,7 @@ try{
  const checks={
   program:row.code===seed.program.code&&row.slug==='bnt-rbap-training-sandbox',
   publishedVersion:exact,
+  branding:row.client_name===seed.program.organization&&row.training_title===seed.program.title,
   scheduled:row.status==='scheduled',
   emptyClass:row.participants===0,
   timezone:row.timezone==='Asia/Jakarta',

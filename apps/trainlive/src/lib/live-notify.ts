@@ -2,6 +2,7 @@
 // PostgreSQL NOTIFY carries only a UUID; authenticated APIs remain authoritative.
 import {Client} from 'pg';
 import {runtimePoolConfig} from './db-config';
+import {notifyConnectionString} from './notify-config';
 import {invalidateClass} from './live-events';
 type Bridge={client?:Client;pending?:Promise<boolean>;retryAt:number};
 const g=globalThis as unknown as {trainliveNotifyBridge?:Bridge};
@@ -20,7 +21,9 @@ export function ensureNotifyBridge():Promise<boolean>{
    if(client)void client.end().catch(()=>{});
   };
   try{
-   client=new Client({...runtimePoolConfig(),application_name:'trainlive-event-listener'});
+   const direct=notifyConnectionString(process.env.DATABASE_URL_APP,process.env.DATABASE_URL_NOTIFY,process.env.TRAINLIVE_NOTIFY_ENABLED);
+   if(!direct)return false;
+   client=new Client({...runtimePoolConfig(direct),application_name:'trainlive-event-listener'});
    client.on('error',disconnect);
    client.on('end',()=>{ended=true;if(state.client===client){state.client=undefined;state.retryAt=Date.now()+5000;}});
    client.on('notification',n=>{
