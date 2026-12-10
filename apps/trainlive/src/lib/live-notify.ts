@@ -20,7 +20,14 @@ export function ensureNotifyBridge():Promise<boolean>{
    if(client)void client.end().catch(()=>{});
   };
   try{
-   client=new Client({...runtimePoolConfig(),application_name:'trainlive-event-listener'});
+   // LISTEN requires a session-scoped connection, not a transaction pooler.
+   // Managed hosting may explicitly opt out; clients retain polling fallback.
+   if(process.env.TRAINLIVE_NOTIFY_ENABLED==='false')return false;
+   const direct=process.env.DATABASE_URL_NOTIFY||process.env.DATABASE_URL_APP;
+   if(!direct)throw Error('Notification connection is not configured');
+   const url=new URL(direct);
+   if(url.hostname.includes('-pooler.'))throw Error('LISTEN requires a direct endpoint');
+   client=new Client({...runtimePoolConfig(direct),application_name:'trainlive-event-listener'});
    client.on('error',disconnect);
    client.on('end',()=>{ended=true;if(state.client===client){state.client=undefined;state.retryAt=Date.now()+5000;}});
    client.on('notification',n=>{
