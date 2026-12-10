@@ -658,7 +658,18 @@ jobs:
           set -euo pipefail
           node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3342 > /tmp/trainlive-multiclass.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; rm -f /tmp/trainlive-multiclass-*.json' EXIT
+          # Preserve only bounded, redacted SQLSTATE diagnostics; never raw logs/tokens.
+          finish_multiclass() {
+            rc=$?
+            trap - EXIT
+            if [ "$rc" -ne 0 ]; then
+              grep -oE 'trainlive request failed; code=([A-Z0-9]{5}|UNCLASSIFIED)' /tmp/trainlive-multiclass.log | sort | uniq -c || true
+            fi
+            kill "$pid" 2>/dev/null || true
+            rm -f /tmp/trainlive-multiclass-*.json
+            exit "$rc"
+          }
+          trap finish_multiclass EXIT
           for i in $(seq 1 60); do
             if curl -fsS http://localhost:3342/api/health >/dev/null; then break; fi
             sleep 1
