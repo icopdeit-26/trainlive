@@ -167,6 +167,14 @@ function loadRepoMigrations() {
     });
 }
 
+// Managed PostgreSQL proxies can terminate TLS before the backend, so
+// pg_stat_ssl is diagnostic only. Require the actual authorized TLS socket
+// created by node-postgres with certificate verification enabled.
+export function verifiedClientTls(client, mode) {
+  const stream = client?.connection?.stream;
+  return mode === 'verify-full' && stream?.encrypted === true && stream?.authorized === true;
+}
+
 async function checkDatabaseReadOnly(env = process.env) {
   const { default: pg } = await import('pg');
   const report = { admin: null, runtime: null, ok: true };
@@ -222,13 +230,14 @@ async function checkDatabaseReadOnly(env = process.env) {
       }
 
       await db.query('COMMIT');
-      const adminReady = Boolean(mode === 'verify-full' && info.tls_active) &&
+      const adminReady = verifiedClientTls(db, mode) &&
         pendingFiles.length === 0 && changedFiles.length === 0 && unknownFiles.length === 0;
       if (!adminReady) report.ok = false;
       report.admin = {
         host,
         tlsMode: mode,
-        tlsActive: Boolean(info.tls_active),
+        tlsActive: verifiedClientTls(db, mode),
+        backendTlsActive: Boolean(info.tls_active),
         database: info.db,
         migrations: { applied: appliedCount, total: repoMigrations.length, pendingCount: pendingFiles.length, changedCount: changedFiles.length, unknownCount: unknownFiles.length },
         inventory,
@@ -258,12 +267,13 @@ async function checkDatabaseReadOnly(env = process.env) {
                  AS core_v60_procedures_ready
       `)).rows[0];
       await db.query('COMMIT');
-      const runtimeReady = Boolean(mode === 'verify-full' && r.tls_active && r.preflight?.ready && r.core_v60_procedures_ready);
+      const runtimeReady = Boolean(verifiedClientTls(db, mode) && r.preflight?.ready && r.core_v60_procedures_ready);
       if (!runtimeReady) report.ok = false;
       report.runtime = {
         host,
         tlsMode: mode,
-        tlsActive: Boolean(r.tls_active),
+        tlsActive: verifiedClientTls(db, mode),
+        backendTlsActive: Boolean(r.tls_active),
         database: r.db,
         preflight: r.preflight,
         core_v60_procedures_ready: r.core_v60_procedures_ready,
