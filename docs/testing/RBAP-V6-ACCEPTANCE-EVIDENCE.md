@@ -69,3 +69,22 @@ Independent review and protected integration; exact release CI; browser pilot; s
 | RBAP-V6-23 | FAIL | API p95 313 ms vs 300 ms strict SLA |
 
 Cumulative supplemental evidence: 22/30 synthetic assertion PASS, 1 SLA FAIL, 7 hosted/business cases pending; no production status inferred. Baseline table above remains an immutable historical record. CTC 90 seats p95 336 ms and CTC 600 seats p95 1606 ms; SSE 90 subscribers max 38 ms and zero foreign events. Runner variability prevents attributing the entire reduction to code. Follow-up changes to heartbeat and items require fresh exact-SHA CI and representative staging benchmark. Do not promote the original 470 ledger en masse or claim unique target 500 reached until deduplication.
+
+
+## V6.5 verification — 2026-12-10
+Exact PR #6 SHA dace6577dfdb7cf43c971016ed3d101ba2c4f2d4, [CI 48453207204](https://github.com/icopdeit-26/trainlive/actions/runs/48453207204), job 148834396877: 48/48 recorded steps successful. Merged main SHA 2cd648beb23e0e6aaaf86eea24801a01977ba442; its push CI [48454482343](https://github.com/icopdeit-26/trainlive/actions/runs/48454482343) was still running at this checkpoint.
+
+| Scenario | API p95 ms | Target ms | Observed CI outcome |
+|---|---:|---:|---|
+| RBAP 60 / 2 classes | 294 | 300 | PASS on one run |
+| CTC 90 / 3 classes | 270 | 300 | PASS on one run |
+| CTC 600 / 20 classes | 1532 | 300 | FAIL |
+| SSE 90 subscribers, max broadcast | 43 | 1000 | PASS; zero foreign events |
+
+RBAP-V6-23: one synthetic measurement meets SLA; stability and hosted acceptance remain pending. Prior failures remain in history. Supplementary ledger: 23/30 with a matching successful synthetic assertion at least once, 7 hosted/business acceptance pending; this is NOT a release gate closure. No 500 unique UAT claim.
+
+Additional exact core mapping from this run: UAT-LIVE-047 (25 independent Chromium form submissions, scenario answers, reveal, worksheet and class isolation; not exhaustive every activity); UAT-WS-004 (LK2 generated after four RF responses and scoring reconciled); UAT-WS-020 (worksheet execution across parallel classes and RBAP participant cross-class worksheet request denied). These mappings support CI assertion coverage only; keep historical master UAT statuses and separately validate full scenario scope. UAT-LIVE-046 remains partial because capacity harness alone establishes concurrent join/seat rejection, not full class completion.
+
+Remaining critical endpoints: RBAP join p95 515 ms, items 314 ms, respond 277 ms; CTC 600 join 4749 ms, heartbeat 3896 ms, worksheet GET 1615 ms and POST 1580 ms. Maintain separate committed throttle accounting even if enrollment fails; do not weaken join throttles. Preserve response class-close locking and revalidation. Compare repeated equivalent workloads on representative VPS before changing capacity approval.
+
+Hosted runtime: public health was not verified; no VPS or production DB access in this execution. Preflight, DB backup and migration verification, MFA, class inspection, hosted strict performance, independent security, restore drill and business owner approval remain mandatory.
