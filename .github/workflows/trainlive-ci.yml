@@ -690,7 +690,19 @@ jobs:
             jq -nc --arg i "$id" --arg c "$code" --arg t "$tok" '{class_id:$i,join_code:$c,staff_token:$t}' >> "$fixture"
           done
           jq -s . "$fixture" > "$fixture.json"
-          node tools/trainlive/test-multiclass-sim.mjs http://localhost:3347 "$fixture.json" 30 rbap
+          node tools/trainlive/test-multiclass-sim.mjs http://localhost:3347 "$fixture.json" 30 rbap 
+          # RBAP-specific browser UAT uses fresh scheduled classes, no customer data.
+          : > "$fixture"
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -c "TRUNCATE trainlive.join_throttle"
+          for n in 1 2; do
+            c="$(node tools/trainlive/seed-rbap.mjs --create-class "$d" "RBAP-UI-$n" 30)"
+            id="$(jq -r .class_id <<<"$c")"
+            code="$(jq -r .join_code <<<"$c")"
+            tok="$(node tools/trainlive/provision-facilitator.mjs "$id" "rbap-ui-$n@example.invalid" "RBAP facilitator" --leave-scheduled | tail -n 1)"
+            jq -nc --arg i "$id" --arg c "$code" --arg t "$tok" '{class_id:$i,join_code:$c,staff_token:$t}' >> "$fixture"
+          done
+          jq -s . "$fixture" > "$fixture.json"
+          node tools/trainlive/test-ui-multiclass.mjs http://localhost:3347 "$fixture.json" 30 2 rbap
 
       - name: 3 parallel classes x 30+ participants — full session API simulation and browser UAT
         id: gate_37
