@@ -2,6 +2,7 @@
 // PostgreSQL NOTIFY carries only a UUID; authenticated APIs remain authoritative.
 import {Client} from 'pg';
 import {runtimePoolConfig} from './db-config';
+import {notifyConnectionString} from './notify-config';
 import {invalidateClass} from './live-events';
 type Bridge={client?:Client;pending?:Promise<boolean>;retryAt:number};
 const g=globalThis as unknown as {trainliveNotifyBridge?:Bridge};
@@ -20,19 +21,8 @@ export function ensureNotifyBridge():Promise<boolean>{
    if(client)void client.end().catch(()=>{});
   };
   try{
-   // LISTEN requires a session-scoped connection, not a transaction pooler.
-   // Managed hosting may explicitly opt out; clients retain polling fallback.
-   if(process.env.TRAINLIVE_NOTIFY_ENABLED==='false')return false;
-   const direct=process.env.DATABASE_URL_NOTIFY||process.env.DATABASE_URL_APP;
-   if(!direct)throw Error('Notification connection is not configured');
-   const url=new URL(direct);
-   const runtime=new URL(process.env.DATABASE_URL_APP||'');
-   if(url.hostname.includes('-pooler.'))throw Error('LISTEN requires a direct endpoint');
-   // Do not silently use a privileged owner or a different database.
-   if(url.username!==runtime.username||url.pathname!==runtime.pathname)
-    throw Error('Notification identity must match restricted runtime identity');
-   if(url.hostname!==runtime.hostname.replace('-pooler.','.'))
-    throw Error('Notification endpoint must match runtime compute');
+   const direct=notifyConnectionString(process.env.DATABASE_URL_APP,process.env.DATABASE_URL_NOTIFY,process.env.TRAINLIVE_NOTIFY_ENABLED);
+   if(!direct)return false;
    client=new Client({...runtimePoolConfig(direct),application_name:'trainlive-event-listener'});
    client.on('error',disconnect);
    client.on('end',()=>{ended=true;if(state.client===client){state.client=undefined;state.retryAt=Date.now()+5000;}});
