@@ -70,7 +70,7 @@ try{
    await db.query('SAVEPOINT rbap_code');
    try{
     const join=Array.from({length:6},()=>alphabet[randomInt(alphabet.length)]).join('');
-    row=(await db.query("INSERT INTO trainlive.class_session(program_id,content_version_id,name,batch_no,start_at,end_at,timezone,join_code,join_open_from,join_open_until,capacity,training_title) VALUES($1,$2,$3,$4,$5,$6,'Asia/Jakarta',$7,$8,$9,$10,$11) RETURNING id,join_code",[p.id,v.id,'RBAP–ERM–RED '+batch,batch,start,end,join,new Date(start.getTime()-86400000),end,capacity,content.program.title])).rows[0];
+    row=(await db.query("INSERT INTO trainlive.class_session(program_id,content_version_id,name,batch_no,start_at,end_at,timezone,join_code,join_open_from,join_open_until,capacity,training_title,client_name,training_subtitle,theme_preset) VALUES($1,$2,$3,$4,$5,$6,'Asia/Jakarta',$7,$8,$9,$10,$11,$12,$13,'teal') RETURNING id,join_code",[p.id,v.id,'RBAP–ERM–RED '+batch,batch,start,end,join,new Date(start.getTime()-86400000),end,capacity,content.program.title,content.program.organization,'Integrated banking risk-to-audit simulation'])).rows[0];
     await db.query('RELEASE SAVEPOINT rbap_code');break;
    }catch(e){await db.query('ROLLBACK TO SAVEPOINT rbap_code');await db.query('RELEASE SAVEPOINT rbap_code');if(e.code!=='23505')throw e;}
   }
