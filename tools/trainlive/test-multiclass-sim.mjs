@@ -4,13 +4,16 @@
 // Usage: node test-multiclass-sim.mjs BASE /tmp/classes.json PARTICIPANTS_PER_CLASS
 // classes.json: [{class_id, join_code, staff_token}]  (synthetic CI fixtures only)
 import {readFileSync} from 'node:fs';
-const [base,classesPath,perClassArg='30']=process.argv.slice(2);
+const [base,classesPath,perClassArg='30',program='ctc']=process.argv.slice(2);
+if(!['ctc','rbap'].includes(program))throw Error('Unsupported simulation program');
+const isRbap=program==='rbap';
+if(isRbap&&(!/^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(base||'')||process.env.CI!=='true'))throw Error('RBAP simulation is restricted to disposable local CI');
 if(!base||!classesPath)throw Error('Usage: node test-multiclass-sim.mjs BASE CLASSES.json [PER_CLASS]');
 const classes=JSON.parse(readFileSync(classesPath,'utf8'));
 const perClass=Number(perClassArg);
 const letters='ABCDEFGHIJ'.split('');
 // Answer keys are withheld from every API caller until reveal, so read them from the seed.
-const seed=JSON.parse(readFileSync(new URL('../../seed/customer-trust-challenge.v2.json',import.meta.url),'utf8'));
+const seed=JSON.parse(readFileSync(new URL(isRbap?'../../seed/rbap-erm-red-bnt.v1.json':'../../seed/customer-trust-challenge.v2.json',import.meta.url),'utf8'));
 const keyOf=k=>seed.items.find(i=>i.key===k);
 const failures=[];const timings=[];const endpoints=new Map();
 const fail=(c,msg)=>{failures.push(`[${c}] ${msg}`);};
@@ -66,7 +69,7 @@ async function runClass(cls,idx){
 
  // Participants must not see answers before reveal.
  const staffItems=(await call(`/api/class/${cls.class_id}/items`,{token:staff})).data.items;
- expect(C,staffItems.length===17,'expected 17 items, got '+staffItems.length);
+ expect(C,staffItems.length===seed.items.length,'expected '+seed.items.length+' items, got '+staffItems.length);
 
  for(const item of staffItems){
   const open=await call(`/api/class/${cls.class_id}/action`,{method:'POST',token:staff,body:{itemId:item.id,action:'open'}});
@@ -83,7 +86,7 @@ async function runClass(cls,idx){
     const right=Math.random()<.6;answer=right?pl.correct:letters.slice(0,pl.options.length).filter(l=>l!==pl.correct)[rnd(pl.options.length-1)];
     if(right){p.expected+=10;p.correct++;}
    }else if(item.type==='multi_choice')answer=['A','C'].slice(0,1+rnd(2));
-   else if(item.type==='test')answer=pl.questions.map(q=>Math.random()<.7?q.correct:letters[rnd(4)]);
+   else if(item.type==='test')answer=isRbap?pl.questions.map((q,i)=>i<(item.item_key==='PRE'?9:16)?q.correct:letters.slice(0,4).find(l=>l!==q.correct)):pl.questions.map(q=>Math.random()<.7?q.correct:letters[rnd(4)]);
    else if(item.type==='open_text')answer='Saya pernah antre lama di kantor layanan '+p.i;
    else if(item.type==='survey')answer=pl.questions.map(q=>q.scale?1+rnd(q.scale):q.options?letters[rnd(q.options.length)]:'Masukan simulasi '+p.i);
    const r=await ph(`/api/class/${cls.class_id}/respond`,{method:'POST',cookie:p.cookie,body:{itemId:item.id,answer}});
@@ -109,7 +112,7 @@ async function runClass(cls,idx){
    if(item.type==='single_choice')expect(C,pv.payload.correct===keyOf(item.item_key).correct&&pv.payload.explanation,`reveal not visible to participant ${item.item_key}`);
   }
   // Late answer after close must be refused.
-  if(item.item_key==='TE1'){
+  if(item.item_key===(isRbap?'BNT-Q1':'TE1')){
    const late=await ph(`/api/class/${cls.class_id}/respond`,{method:'POST',cookie:P[0].cookie,body:{itemId:item.id,answer:'A'}});
    expect(C,late.status===409,'late answer after close gave '+late.status);
   }
@@ -138,7 +141,7 @@ async function runClass(cls,idx){
   const w=await ph(`/api/class/${cls.class_id}/worksheets`,{cookie:p.cookie});
   expect(C,w.status===200,'worksheets GET '+w.status);
   const list=w.data?.worksheets||[];
-  expect(C,list.length===5,'worksheets count '+list.length);
+  expect(C,list.length===seed.worksheets.length,'worksheets count '+list.length);
   for(const ws of list){
    if(ws.ws_key==='LK2'){continue;}
    const pl=ws.payload;
@@ -153,9 +156,11 @@ async function runClass(cls,idx){
    const relock=await ph(`/api/class/${cls.class_id}/worksheets`,{method:'POST',cookie:p.cookie,body:{worksheetId:ws.id,data,submit:true}});
    expect(C,relock.status===409,`${ws.ws_key} resubmit should be locked, got ${relock.status}`);
   }
-  const lk2=(await ph(`/api/class/${cls.class_id}/worksheets`,{cookie:p.cookie})).data.worksheets.find(x=>x.ws_key==='LK2');
-  expect(C,lk2&&lk2.status==='submitted'&&lk2.data_json,'LK2 not generated: '+JSON.stringify(lk2).slice(0,200));
-  if(lk2?.status==='submitted')p.expected+=20; // LK2 is auto-completed from RF1-RF4 and scores like any worksheet
+  if(!isRbap){
+   const lk2=(await ph(`/api/class/${cls.class_id}/worksheets`,{cookie:p.cookie})).data.worksheets.find(x=>x.ws_key==='LK2');
+   expect(C,lk2&&lk2.status==='submitted'&&lk2.data_json,'LK2 not generated: '+JSON.stringify(lk2).slice(0,200));
+   if(lk2?.status==='submitted')p.expected+=20;
+  }
  }));
 
  // Scores: leaderboard top 10 must match the ledger we expect.
@@ -172,6 +177,13 @@ async function runClass(cls,idx){
  // Report + exports.
  const rep=await call(`/api/class/${cls.class_id}/report`,{token:staff});
  expect(C,rep.status===200,'report '+rep.status);
+ if(isRbap){
+  const s=rep.data?.summary;
+  expect(C,s?.outcome_profile==='rbap','RBAP outcome profile missing');
+  expect(C,s?.pre_mean===45&&s?.post_mean===80&&s?.paired_mean_gain===35,'RBAP assessment score mismatch');
+  expect(C,s?.normalized_gain===0.636&&s?.normalized_gain_count===P.length,'RBAP normalized gain mismatch');
+  expect(C,s?.target_post_met===true&&s?.target_gain_met===true,'RBAP targets not met');
+ }
  for(const fmt of ['csv','xlsx','pdf']){
   const ex=await call(`/api/class/${cls.class_id}/export?format=${fmt}`,{token:staff});
   expect(C,ex.status===200,`export ${fmt} ${ex.status}`);
@@ -179,7 +191,7 @@ async function runClass(cls,idx){
  // Close class; any later answer is refused.
  const closeClass=await call(`/api/class/${cls.class_id}/lifecycle`,{method:'POST',token:staff,body:{action:'close'}});
  expect(C,closeClass.status===200,'close class '+closeClass.status+' '+JSON.stringify(closeClass.data));
- return {C,participants:P.length,report:rep.data,expectedMax:Math.max(...P.map(p=>p.expected))};
+ return {C,participants:P.length,report:rep.data,expectedMax:Math.max(...P.map(p=>p.expected)),participantCookie:P[0].cookie};
 }
 
 const t0=performance.now();
@@ -188,6 +200,10 @@ const results=await Promise.all(classes.map(runClass));
 const a=classes[0],b=classes[1];
 const crossStaff=await call(`/api/class/${b.class_id}/items`,{token:a.staff_token});
 if(crossStaff.status!==403)fail('isolasi','staff A read class B: '+crossStaff.status);
+if(isRbap&&results[0].participantCookie){
+ const crossParticipant=await call(`/api/class/${b.class_id}/worksheets`,{cookie:results[0].participantCookie});
+ if(crossParticipant.status!==403)fail('isolasi','participant A read class B worksheets: '+crossParticipant.status);
+}
 const sorted=[...timings].sort((x,y)=>x-y);
 const pct=q=>Math.round(sorted[Math.min(sorted.length-1,Math.ceil(sorted.length*q)-1)]);
 console.log(JSON.stringify({classes:results.map(r=>({kelas:r.C,peserta:r.participants,skor_tertinggi:r.expectedMax,
