@@ -26,9 +26,10 @@ function parsePgUrl(raw, name) {
     return {
       ok: true,
       host: url.hostname.toLowerCase(),
-      user: decodeURIComponent(url.username || '').toLowerCase(),
+      user: decodeURIComponent(url.username || ''),
       database: url.pathname.replace(/^\//, ''),
       pooled: url.hostname.toLowerCase().includes('-pooler.'),
+      port: url.port || '5432',
     };
   } catch {
     return { ok: false, error: `${name} is not a valid URL` };
@@ -48,7 +49,7 @@ export function validateBusinessEnv(env = process.env) {
     if (['localhost', '127.0.0.1', '::1', '[::1]'].includes(appDb.host)) {
       errors.push('DATABASE_URL_APP must point to managed Neon PostgreSQL, not loopback');
     }
-    if (OWNER_USERNAMES.has(appDb.user)) {
+    if (OWNER_USERNAMES.has(appDb.user.toLowerCase())) {
       errors.push(`DATABASE_URL_APP must use restricted runtime login (e.g. trainlive_web), not privileged user '${appDb.user}'`);
     }
     if (!appDb.database) {
@@ -60,8 +61,13 @@ export function validateBusinessEnv(env = process.env) {
   // 2. Ensure DATABASE_URL_ADMIN is not identical to DATABASE_URL_APP and warn if present in runtime env
   if (env.DATABASE_URL_ADMIN) {
     warnings.push('DATABASE_URL_ADMIN is set in this shell (OK on trusted operator machine; NEVER copy DATABASE_URL_ADMIN into Hostinger hPanel)');
-    if (env.DATABASE_URL_APP && env.DATABASE_URL_ADMIN === env.DATABASE_URL_APP) {
-      errors.push('DATABASE_URL_APP must NEVER equal DATABASE_URL_ADMIN');
+    const adminDb = parsePgUrl(env.DATABASE_URL_ADMIN, 'DATABASE_URL_ADMIN');
+    if (!adminDb.ok) errors.push(adminDb.error);
+    else if (appDb.ok) {
+      if (adminDb.user === appDb.user) errors.push('DATABASE_URL_APP must NEVER equal DATABASE_URL_ADMIN identity');
+      if (adminDb.pooled || adminDb.host !== appDb.host.replace('-pooler.', '.') ||
+          adminDb.port !== appDb.port || adminDb.database !== appDb.database)
+        errors.push('Operator and runtime connections must target the same direct compute and database');
     }
   }
 
@@ -76,8 +82,8 @@ export function validateBusinessEnv(env = process.env) {
       errors.push(notifyDb.error);
     } else {
       if (notifyDb.pooled) errors.push('DATABASE_URL_NOTIFY must be a direct (non-pooled) endpoint');
-      if (OWNER_USERNAMES.has(notifyDb.user)) errors.push('DATABASE_URL_NOTIFY must use the restricted runtime login, never owner');
-      if (appDb.ok && (notifyDb.user !== appDb.user || notifyDb.database !== appDb.database || notifyDb.host !== appDb.host.replace('-pooler.', '.'))) {
+      if (OWNER_USERNAMES.has(notifyDb.user.toLowerCase())) errors.push('DATABASE_URL_NOTIFY must use the restricted runtime login, never owner');
+      if (appDb.ok && (notifyDb.user !== appDb.user || notifyDb.database !== appDb.database || notifyDb.host !== appDb.host.replace('-pooler.', '.') || notifyDb.port !== appDb.port)) {
         errors.push('DATABASE_URL_NOTIFY must match DATABASE_URL_APP restricted user, database and compute endpoint');
       }
     }
@@ -173,11 +179,14 @@ async function checkDatabaseReadOnly(env = process.env) {
     const db = new pg.Client(cfg);
     await db.connect();
     try {
+      await db.query('BEGIN READ ONLY');
       const info = (await db.query(`
         SELECT current_database() AS db,
                (SELECT ssl FROM pg_stat_ssl WHERE pid = pg_backend_pid()) AS tls_active,
                to_regclass('trainlive_meta.schema_migration') IS NOT NULL AS ledger_exists,
-               to_regclass('trainlive.class_session') IS NOT NULL AS schema_exists
+               to_regclass('trainlive.class_session') IS NOT NULL AS schema_exists,
+               EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='trainlive' AND table_name='staff_user' AND column_name='password_hash') AS password_column,
+               EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='trainlive' AND table_name='staff_user' AND column_name='totp_enabled') AS totp_column
       `)).rows[0];
       const repoMigrations = loadRepoMigrations();
       let appliedCount = 0;
@@ -206,12 +215,13 @@ async function checkDatabaseReadOnly(env = process.env) {
                  (SELECT count(*)::int FROM trainlive.participant) AS participants,
                  (SELECT count(*)::int FROM trainlive.content_version WHERE status='published') AS published_versions,
                  (SELECT count(*)::int FROM trainlive.staff_user WHERE is_super_admin IS TRUE) AS super_admins,
-                 (SELECT count(*)::int FROM trainlive.staff_user WHERE is_super_admin IS TRUE AND password_hash IS NOT NULL) AS super_admins_with_password,
-                 (SELECT count(*)::int FROM trainlive.staff_user WHERE is_super_admin IS TRUE AND totp_enabled IS TRUE) AS super_admins_with_totp
+                 ${info.password_column ? '(SELECT count(*)::int FROM trainlive.staff_user WHERE is_super_admin IS TRUE AND password_hash IS NOT NULL)' : 'NULL::int'} AS super_admins_with_password,
+                 ${info.totp_column ? '(SELECT count(*)::int FROM trainlive.staff_user WHERE is_super_admin IS TRUE AND totp_enabled IS TRUE)' : 'NULL::int'} AS super_admins_with_totp
         `)).rows[0];
         inventory = inv;
       }
 
+      await db.query('COMMIT');
       const adminReady = Boolean(mode === 'verify-full' && info.tls_active) &&
         pendingFiles.length === 0 && changedFiles.length === 0 && unknownFiles.length === 0;
       if (!adminReady) report.ok = false;
@@ -268,6 +278,14 @@ async function checkDatabaseReadOnly(env = process.env) {
     }
   }
 
+  if (env.DATABASE_URL_ADMIN && env.DATABASE_URL_APP) {
+    const admin = parsePgUrl(env.DATABASE_URL_ADMIN, 'DATABASE_URL_ADMIN');
+    const app = parsePgUrl(env.DATABASE_URL_APP, 'DATABASE_URL_APP');
+    if (!admin.ok || !app.ok || admin.pooled || admin.host !== app.host.replace('-pooler.', '.') || admin.port !== app.port || admin.database !== app.database || admin.user === app.user) {
+      report.ok = false;
+      report.targetMatch = false;
+    } else report.targetMatch = true;
+  }
   return report;
 }
 
