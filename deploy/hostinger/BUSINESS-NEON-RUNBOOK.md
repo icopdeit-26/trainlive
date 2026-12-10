@@ -50,3 +50,22 @@ printf '%s\n' "$admin_password" | node tools/trainlive/setup-admin-2fa.mjs "$CLA
 unset admin_password
 ```
 This requires an existing approved privileged assignment; it does not promote ordinary staff. The reset option is a separately authorized recovery action. Verify successful TOTP enrollment, logout, re-login and class access on the actual staging website before production activation. CI input-validation tests do not constitute real MFA enrollment. Never paste passwords, connection strings, enrollment QR or recovery codes into chat. Use a separate synthetic identity for public staging and do not connect it to the recovery branch containing copied production data.
+
+
+## V7.4 native operator gates
+PR #10 exact head `31c6f86cda4321e10dfd28a48b58cedff73849fd` passed [CI 48487679121](https://github.com/icopdeit-26/trainlive/actions/runs/48487679121) 48/48, including protected stdin input regression, and independently approved and merged to main `29ffca45a59468c5aa0f56ffbf33bc160012e7bc`. PR #9 merged main run [48487173544](https://github.com/icopdeit-26/trainlive/actions/runs/48487173544) passed 48/48. PR #10 synthetic p95 RBAP 60=334 ms, CTC 90=482 ms, CTC 600=1892 ms; SSE 90 max 50 ms, zero foreign events. Pilot performance remains variable; no hosted SLA claim.
+
+### Native encrypted backup
+On an approved separate trusted Linux operator machine (not web runtime), install PostgreSQL 16 client and age. Create a private mode-600 libpq service file with the approved direct production Neon endpoint, database trainlive, owner login, TLS verify-full; keep any password in a mode-600 passfile. Verify the project, branch and endpoint independently in Neon Console. Set PGSERVICEFILE, PGSERVICE and PGPASSFILE (paths/service name only). Do not put passwords in the shell command, repository or hPanel. Ensure shell tracing is off. Create a mode-700 output directory. Use the approved recovery custodian's public age recipient:
+```bash
+mkdir -m 700 -p "$HOME/trainlive-backups"
+bash deploy/hostinger/business-backup.sh "$HOME/trainlive-backups" "$APPROVED_AGE_RECIPIENT"
+```
+The script streams a PostgreSQL custom dump through age without storing plaintext, writes SHA256SUMS and checks the ciphertext. This is an export step only. Copy the encrypted archive and checksum to approved independent offsite storage and verify checksum there. A separate authorized recovery custodian must decrypt and restore into a new isolated database with required roles, never the live database; record row reconciliation, measured RTO/RPO, key custody and recovery evidence. A checksum alone does not establish recoverability. Do not run `pg_restore --clean` against a live database.
+
+### Native public smoke
+After staging deployment with its separate database and credentials, no private VPS env file is needed:
+```bash
+bash deploy/hostinger/smoke.sh --domain staging-trainlive.rtiinstitute.id
+```
+After the approved production release, run the same command for trainlive.rtiinstitute.id. This probes DNS/TLS, exact HTTP redirect, root UI, security headers, admin page, certificate page, disabled LMS and health ready:true/no-store. Failure is NO-GO; passing is technical smoke only, not a real staff MFA or performance acceptance. Mock HTTP contract test is part of CI. The existing no-argument VPS smoke mode remains supported.
