@@ -1,0 +1,92 @@
+#!/usr/bin/env node
+// Trusted operator only. PostgreSQL 16 + age + rclone installed locally.
+// Native backup streams pg_dump directly into age, never writes plaintext.
+// Requires a preconfigured approved offsite remote and explicit CA bundle.
+// No password, connection URI, backup data or child stderr is printed.
+import fs from 'node:fs';
+import {resolve,join,basename} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createHash,randomBytes} from 'node:crypto';
+import {spawn} from 'node:child_process';
+import {pipeline} from 'node:stream/promises';
+
+export function backupConfig(env=process.env) {
+  let url;
+  try {url=new URL(env.DATABASE_URL_ADMIN||'');} catch {throw Error('Valid private DATABASE_URL_ADMIN required');}
+  if (!['postgres:','postgresql:'].includes(url.protocol) ||
+      !url.hostname.endsWith('.neon.tech') || url.hostname.includes('-pooler.') ||
+      !url.username || !url.password || !url.pathname.slice(1))
+    throw Error('Direct Neon owner connection with database and credentials required');
+  if (env.TRAINLIVE_DB_SSL && env.TRAINLIVE_DB_SSL!=='verify-full') throw Error('TLS verify-full required');
+  const ca=env.TRAINLIVE_BACKUP_CA_FILE;
+  if (!ca || !fs.statSync(ca).isFile()) throw Error('Readable trusted CA bundle file required');
+  const recipient=env.TRAINLIVE_BACKUP_AGE_RECIPIENT||'';
+  if (!/^age1[a-z0-9]{58}$/.test(recipient)) throw Error('Valid age public recipient required');
+  const remote=env.TRAINLIVE_BACKUP_OFFSITE_TARGET||'';
+  if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*:[a-zA-Z0-9_./-]+$/.test(remote) || /^[a-zA-Z]:\//.test(remote) ||
+      remote.includes('..') || remote.endsWith(':'))
+    throw Error('Approved rclone offsite remote:path required (not local disk)');
+  if (!env.TRAINLIVE_BACKUP_DIR) throw Error('Private backup directory required');
+  const dir=resolve(env.TRAINLIVE_BACKUP_DIR);
+  // Remove inherited libpq overrides and app DB credentials from subprocesses.
+  const safeEnv=Object.fromEntries(Object.entries(env).filter(([k])=>!/^PG|^DATABASE_URL|^TRAINLIVE_JWT_SECRET/i.test(k)));
+  const pgEnv={...safeEnv,PGHOST:url.hostname,PGPORT:url.port||'5432',PGDATABASE:decodeURIComponent(url.pathname.slice(1)),
+    PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGSSLMODE:'verify-full',
+    PGSSLROOTCERT:resolve(ca),PGCONNECT_TIMEOUT:'15'};
+  return {dir,recipient,remote:remote.replace(/\/$/,''),safeEnv,pgEnv};
+}
+function child(bin,args,env,stdio=['ignore','ignore','ignore']){
+  const p=spawn(bin,args,{env,stdio,windowsHide:true,shell:false});
+  const done=new Promise((yes,no)=>{
+    p.once('error',()=>no(Error(bin+' could not start')));
+    p.once('close',code=>code===0?yes():no(Error(bin+' failed (exit '+code+')')));
+  });
+  return {p,done};
+}
+async function run(bin,args,env){await child(bin,args,env).done;}
+async function digest(path){
+  const hash=createHash('sha256');
+  for await(const chunk of fs.createReadStream(path))hash.update(chunk);
+  return hash.digest('hex');
+}
+export async function backup(env=process.env){
+  const c=backupConfig(env);
+  fs.mkdirSync(c.dir,{recursive:true,mode:0o700});
+  if(fs.lstatSync(c.dir).isSymbolicLink())throw Error('Unsafe backup directory');
+  const name='trainlive-'+new Date().toISOString().replace(/[:.]/g,'-')+'-'+randomBytes(4).toString('hex')+'.dump.age';
+  const work=fs.mkdtempSync(join(c.dir,'.trainlive-backup-'));
+  const encrypted=join(work,name),checksum=encrypted+'.sha256',download=join(work,'verify.age');
+  const dest=join(c.dir,name);
+  let dump,enc;
+  try{
+    // PostgreSQL 16 is required so archives can be restored using the PG16 drill.
+    const version=child('pg_dump',['--version'],c.safeEnv,['ignore','pipe','ignore']);
+    let output='';version.p.stdout.on('data',x=>{output+=x.toString();});
+    await version.done;
+    if(!/pg_dump \(PostgreSQL\) 16\./.test(output))throw Error('Install PostgreSQL 16 pg_dump');
+    dump=child('pg_dump',['--format=custom','--no-password'],c.pgEnv,['ignore','pipe','ignore']);
+    enc=child('age',['--encrypt','-r',c.recipient,'-o',encrypted],c.safeEnv,['pipe','ignore','ignore']);
+    await Promise.all([pipeline(dump.p.stdout,enc.p.stdin),dump.done,enc.done]);
+    if(fs.statSync(encrypted).size<64)throw Error('Encrypted archive incomplete');
+    const sha=await digest(encrypted);
+    fs.writeFileSync(checksum,sha+'  '+name+'\n',{mode:0o600,flag:'wx'});
+    await run('rclone',['copyto',encrypted,c.remote+'/'+name],c.safeEnv);
+    await run('rclone',['copyto',checksum,c.remote+'/'+name+'.sha256'],c.safeEnv);
+    await run('rclone',['copyto',c.remote+'/'+name,download],c.safeEnv);
+    if(await digest(download)!==sha)throw Error('Offsite archive checksum mismatch');
+    fs.renameSync(encrypted,dest);fs.renameSync(checksum,dest+'.sha256');
+    return {status:'encrypted_offsite_verified',archive:basename(dest),sha256:sha,restoreVerified:false};
+  }finally{
+    if(dump?.p.exitCode===null)dump.p.kill();
+    if(enc?.p.exitCode===null)enc.p.kill();
+    // Only our unique temporary directory is removed; no retention deletion.
+    fs.rmSync(work,{recursive:true,force:true});
+  }
+}
+if(process.argv[1]&&resolve(process.argv[1])===resolve(fileURLToPath(import.meta.url))){
+  try{
+    if(process.argv.slice(2).join(' ')!=='--approved-offsite-backup')throw Error('Explicit --approved-offsite-backup required');
+    console.info(JSON.stringify(await backup(),null,2));
+    console.info('Encrypted offsite transfer verified; isolated restore drill remains mandatory.');
+  }catch(e){console.error('NO-GO: backup failed; verify operator configuration and tools. '+(e.message?.startsWith('Install PostgreSQL')?e.message:''));process.exitCode=1;}
+}
