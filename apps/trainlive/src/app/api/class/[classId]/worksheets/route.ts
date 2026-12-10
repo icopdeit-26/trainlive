@@ -44,14 +44,29 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
   const {rows,branding,participant}=await transaction({classId:s.classId,participantId:s.participantId},async db=>{
    // Key explanations cannot be issued until all RF1–RF4 have been revealed.
    await db.query('SELECT trainlive.regenerate_lk2()');
-   const rows=(await db.query(
-    "SELECT w.id,w.ws_key,w.title,w.module_no,w.slide_ref,w.payload,w.due_at,s.data_json,s.status,s.submitted_at FROM trainlive.class_worksheet w LEFT JOIN trainlive.worksheet_submission s ON s.class_id=w.class_id AND s.class_worksheet_id=w.id AND s.participant_id=$2 WHERE w.class_id=$1 ORDER BY w.module_no,w.ws_key",
+   // Keep automatic LK2 regeneration in its own preceding statement so the
+   // read sees its committed-in-transaction changes. Fetch class context and
+   // worksheets together using the same scoped joins and runtime RLS.
+   type WorksheetRow={id:string|null;ws_key:string;title:string;module_no:number;slide_ref:number|null;payload:unknown;due_at:string;data_json:unknown;status:string|null;submitted_at:string|null};
+   type Context={branding:{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}|null;participant:{displayName:string;unit:string}|null};
+   const joined=(await db.query<WorksheetRow & Context>(
+    `WITH worksheets AS (
+        SELECT w.class_id AS scope_id,w.id,w.ws_key,w.title,w.module_no,w.slide_ref,w.payload,w.due_at,s.data_json,s.status,s.submitted_at
+        FROM trainlive.class_worksheet w LEFT JOIN trainlive.worksheet_submission s ON s.class_id=w.class_id AND s.class_worksheet_id=w.id AND s.participant_id=$2
+        WHERE w.class_id=$1
+       ), context AS (
+        SELECT c.id AS scope_id,jsonb_build_object('clientName',c.client_name,'trainingTitle',c.training_title,'trainingSubtitle',c.training_subtitle,'themePreset',c.theme_preset) AS branding,
+        CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('displayName',p.display_name,'unit',p.unit) END AS participant
+        FROM trainlive.class_session c LEFT JOIN trainlive.participant p ON p.class_id=c.id AND p.id=$2::uuid WHERE c.id=$1
+       )
+       SELECT w.id,w.ws_key,w.title,w.module_no,w.slide_ref,w.payload,w.due_at,w.data_json,w.status,w.submitted_at,c.branding,c.participant
+       FROM worksheets w FULL JOIN context c USING(scope_id) ORDER BY w.module_no,w.ws_key`,
     [s.classId,s.participantId])).rows;
-   const context=(await db.query<{branding:{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string};participant:{displayName:string;unit:string}|null}>(
-    "SELECT jsonb_build_object('clientName',c.client_name,'trainingTitle',c.training_title,'trainingSubtitle',c.training_subtitle,'themePreset',c.theme_preset) AS branding, CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('displayName',p.display_name,'unit',p.unit) END AS participant FROM trainlive.class_session c LEFT JOIN trainlive.participant p ON p.class_id=c.id AND p.id=$2::uuid WHERE c.id=$1",
-    [s.classId,s.participantId])).rows[0];
-   const branding=context?.branding;
-   const participant=context?.participant??undefined;
+   const branding=joined[0]?.branding??undefined;
+   const participant=joined[0]?.participant??undefined;
+   const rows=joined.filter(row=>row.id!==null).map(({branding:unusedBranding,participant:unusedParticipant,...row})=>{
+    void unusedBranding;void unusedParticipant;return row;
+   });
    return {rows,branding,participant};
   });
   return NextResponse.json({worksheets:rows,branding,participant},{headers:{'Cache-Control':'no-store'}});
