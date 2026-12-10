@@ -568,7 +568,7 @@ export default function ClassPage(){
       </span>
       <span className="participant-shortcut-copy">
        <strong className="!text-[13.5px]">Lembar kerja</strong>
-       <small className="!text-[11px]">Isi LK1–LK5 dan kumpulkan poin</small>
+       <small className="!text-[11px]">Selesaikan lembar kerja kelas dan kumpulkan poin</small>
       </span>
       <span className="participant-shortcut-arrow !text-lg" aria-hidden="true">›</span>
      </a>
