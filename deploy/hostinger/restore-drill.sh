@@ -77,6 +77,22 @@ if ! docker exec "$container" pg_restore --exit-on-error --no-owner --no-acl \
   fi
   exit 1
 fi
+# A pre-upgrade archive intentionally lacks later tables. Require an explicit
+# baseline selection to verify the correct historical ledger instead.
+baseline="${TRAINLIVE_RESTORE_EXPECTED_MIGRATION:-}"
+if [[ -n "$baseline" ]]; then
+  [[ "$baseline" =~ ^[0-9]{3}$ ]] && (( 10#$baseline >= 1 )) || { echo "Invalid expected migration" >&2; exit 2; }
+  count="$((10#$baseline))"
+  if ! docker exec "$container" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d trainlive_restore \
+      -c "SELECT (SELECT count(*) FROM trainlive_meta.schema_migration) = $count
+          AND (SELECT max(filename) FROM trainlive_meta.schema_migration) LIKE '${baseline}_%'
+          AND (SELECT count(DISTINCT left(filename,3)) FROM trainlive_meta.schema_migration) = $count
+          AND (SELECT bool_and(filename ~ '^[0-9]{3}_[a-z0-9_]+[.]sql$' AND sha256 ~ '^[0-9a-f]{64}$') FROM trainlive_meta.schema_migration)
+          AND to_regclass('trainlive.class_session') IS NOT NULL
+          AND (SELECT count(*) FROM trainlive.content_item) >= 16" | grep -qx 't'; then
+    echo "NO-GO: restored historical ledger or core seed mismatch" >&2; exit 1
+  fi
+else
 if ! docker exec "$container" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d trainlive_restore \
   -c "SELECT (to_regclass('trainlive.organization') IS NOT NULL)
         AND (to_regclass('trainlive.class_session') IS NOT NULL)
@@ -87,6 +103,7 @@ if ! docker exec "$container" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d trai
   | grep -qx 't'; then
   echo "NO-GO: restored schema or published content is incomplete" >&2
   exit 1
+fi
 fi
 elapsed_sec="$(( $(date +%s) - start_epoch ))"
 echo "PASS: private backup was fully restored and checked in a network-isolated disposable PostgreSQL 16 container (elapsedSec=${elapsed_sec})"
