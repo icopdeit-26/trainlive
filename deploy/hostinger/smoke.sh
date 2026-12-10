@@ -3,12 +3,22 @@
 set -euo pipefail
 set +x
 script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-env_file="${TRAINLIVE_HOSTINGER_ENV:-$script_dir/hostinger.env}"
-[[ -f "$env_file" ]] || { echo "NO-GO: private hostinger.env not found" >&2; exit 1; }
+# Native managed-hosting probe uses no private environment file or credentials.
+# The legacy VPS invocation continues to read its private environment.
+if [[ "${1:-}" == "--domain" && "$#" -eq 2 ]]; then
+ domain="$2"
+ lms_enabled=false
+elif [[ "$#" -eq 0 ]]; then
+ env_file="${TRAINLIVE_HOSTINGER_ENV:-$script_dir/hostinger.env}"
+ [[ -f "$env_file" ]] || { echo "NO-GO: private hostinger.env not found" >&2; exit 1; }
+ domain="$(sed -n 's/^TRAINLIVE_DOMAIN=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+ lms_enabled="$(sed -n 's/^NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+else
+ echo "Usage: smoke.sh [--domain approved-public-domain]" >&2; exit 1
+fi
 command -v curl >/dev/null || { echo "NO-GO: curl missing" >&2; exit 1; }
-domain="$(sed -n 's/^TRAINLIVE_DOMAIN=//p' "$env_file" | tail -n 1 | tr -d '\r')"
 [[ "$domain" =~ ^[a-z0-9][a-z0-9.-]*\.[a-z]{2,}$ && "$domain" != *example* ]] ||
- { echo "NO-GO: invalid production hostname" >&2; exit 1; }
+ { echo "NO-GO: invalid public hostname" >&2; exit 1; }
 base="https://$domain"
 tmp="$(mktemp -d)"
 trap 'rm -rf -- "$tmp"' EXIT
@@ -19,7 +29,9 @@ http_code="$(curl --silent --show-error --max-time 15 --output /dev/null \
  { echo "NO-GO: public HTTP port 80 is unreachable" >&2; exit 1; }
 [[ "$http_code" == 301 || "$http_code" == 308 ]] ||
  { echo "NO-GO: expected HTTP->HTTPS redirect (301/308), got HTTP $http_code" >&2; exit 1; }
-grep -qi "^location:[[:space:]]*https://$domain" "$tmp/http-headers" ||
+# Require the exact approved host, not a prefix that also matches a foreign host.
+redirect="$(awk 'tolower($1)=="location:" {sub(/^[^:]+:[[:space:]]*/, ""); sub(/\r$/, ""); print}' "$tmp/http-headers" | tail -n 1)"
+[[ "$redirect" == "https://$domain" || "$redirect" == "https://$domain/" ]] ||
  { echo "NO-GO: HTTP redirect does not target https://$domain" >&2; exit 1; }
 
 # curl verifies the certificate and DNS by default. Do not use -k.
@@ -58,7 +70,6 @@ grep -q 'Verifikasi Sertifikat' "$tmp/verify" ||
  { echo "NO-GO: /verify-certificate did not render expected TrainLive page" >&2; exit 1; }
 
 # Verify default-OFF LMS gate unless explicitly enabled.
-lms_enabled="$(sed -n 's/^NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED=//p' "$env_file" | tail -n 1 | tr -d '\r')"
 if [[ "$lms_enabled" != "true" ]]; then
  lms_code="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$base/lms")" ||
   { echo "NO-GO: /lms check failed" >&2; exit 1; }
