@@ -11,9 +11,22 @@ BEGIN
  INSERT INTO trainlive.worksheet_submission(class_id,class_worksheet_id,participant_id,data_json,status) VALUES(c,w,learner,'{}','draft') RETURNING id INTO s;
  EXECUTE 'SET LOCAL ROLE trainlive_app';
  PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.participant_id',learner::text,true),set_config('trainlive.staff_id','',true);
+ -- The optimized API first reads the existing submission through scoped RLS.
+ IF (SELECT sub.status FROM trainlive.class_worksheet ws
+  LEFT JOIN trainlive.worksheet_submission sub ON sub.class_id=ws.class_id
+   AND sub.class_worksheet_id=ws.id AND sub.participant_id=learner
+  WHERE ws.class_id=c AND ws.id=w) IS DISTINCT FROM 'draft'
+ THEN RAISE EXCEPTION 'draft fast-path status is not visible'; END IF;
  UPDATE trainlive.worksheet_submission SET data_json='{"answer":"final"}',status='submitted',submitted_at=now() WHERE id=s;
  GET DIAGNOSTICS affected=ROW_COUNT;
  IF affected<>1 THEN RAISE EXCEPTION 'valid draft submission rejected'; END IF;
+ IF (SELECT sub.status FROM trainlive.class_worksheet ws
+  LEFT JOIN trainlive.worksheet_submission sub ON sub.class_id=ws.class_id
+   AND sub.class_worksheet_id=ws.id AND sub.participant_id=learner
+  WHERE ws.class_id=c AND ws.id=w) IS DISTINCT FROM 'submitted'
+ THEN RAISE EXCEPTION 'locked submission fast-path status is not visible'; END IF;
+ IF NOT trainlive.award_worksheet(w) THEN RAISE EXCEPTION 'initial award missing'; END IF;
+ IF trainlive.award_worksheet(w) THEN RAISE EXCEPTION 'duplicate award accepted'; END IF;
  -- Exercise the exact two-statement API retry path under the restricted role.
  INSERT INTO trainlive.worksheet_submission(class_id,class_worksheet_id,participant_id,data_json,status,submitted_at)
  VALUES(c,w,learner,'{"answer":"duplicate"}','submitted',now())
