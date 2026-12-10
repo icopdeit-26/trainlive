@@ -1,0 +1,35 @@
+BEGIN;
+DO $$
+DECLARE c uuid; org uuid; maker uuid; checker uuid; auditor uuid; learner uuid; rid uuid; result jsonb;
+BEGIN
+ SELECT s.id,p.organization_id INTO c,org FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.batch_no='A' LIMIT 1;
+ IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('ph54-maker@example.invalid','Request maker',true) RETURNING id INTO maker;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('ph54-checker@example.invalid','Request checker',true) RETURNING id INTO checker;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('ph54-auditor@example.invalid','Request auditor') RETURNING id INTO auditor;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,maker,'facilitator'),(c,checker,'facilitator'),(c,auditor,'observer');
+ INSERT INTO trainlive.enterprise_tenant_staff_role(organization_id,staff_id,role_code,granted_by) VALUES(org,auditor,'auditor',maker);
+ INSERT INTO trainlive.participant(class_id,display_name,unit,consent_at) VALUES(c,'PH54 private learner','CI',now()) RETURNING id INTO learner;
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',maker::text,true),set_config('trainlive.participant_id','',true);
+ rid:=trainlive.create_privacy_subject_request(c,learner,'erasure','CI-DSR-001',now()+interval '1 day');
+ BEGIN PERFORM trainlive.transition_privacy_subject_request(c,rid,'complete','CI-COMPLETE'); RAISE EXCEPTION 'premature completion'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM trainlive.transition_privacy_subject_request(c,rid,'verify','CI-VERIFIED');
+ BEGIN PERFORM trainlive.transition_privacy_subject_request(c,rid,'approve','CI-SELF-APPROVAL'); RAISE EXCEPTION 'self approval accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',auditor::text,true);
+ result:=trainlive.privacy_subject_request_register(c);
+ IF result->>'canApprove' IS DISTINCT FROM 'false' OR result->>'canWrite' IS DISTINCT FROM 'false' OR result::text LIKE '%PH54 private learner%' THEN RAISE EXCEPTION 'auditor or privacy failure'; END IF;
+ BEGIN PERFORM trainlive.transition_privacy_subject_request(c,rid,'approve','CI-AUDITOR-APPROVAL'); RAISE EXCEPTION 'auditor approval accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',checker::text,true);
+ PERFORM trainlive.transition_privacy_subject_request(c,rid,'approve','CI-INDEPENDENT-APPROVAL');
+ PERFORM trainlive.transition_privacy_subject_request(c,rid,'complete','CI-MANUAL-COMPLETION');
+ result:=trainlive.privacy_subject_request_register(c);
+ IF result->>'fulfillment' IS DISTINCT FROM 'manual_only' OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'requests') x WHERE x->>'id'=rid::text AND x->>'status'='completed') THEN RAISE EXCEPTION 'request lifecycle incorrect'; END IF;
+ BEGIN PERFORM trainlive.privacy_subject_request_register(gen_random_uuid()); RAISE EXCEPTION 'cross class accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id','',true),set_config('trainlive.participant_id',learner::text,true);
+ BEGIN PERFORM trainlive.privacy_subject_request_register(c); RAISE EXCEPTION 'participant register accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ IF NOT EXISTS(SELECT 1 FROM trainlive.participant WHERE id=learner) THEN RAISE EXCEPTION 'automatic deletion occurred'; END IF;
+ IF (SELECT count(*) FROM trainlive.audit_log WHERE target=rid::text AND action LIKE 'privacy.request.%')<>4 THEN RAISE EXCEPTION 'audit missing'; END IF;
+END $$;
+ROLLBACK;

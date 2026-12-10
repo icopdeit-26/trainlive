@@ -46,16 +46,29 @@ export async function classReport(staff:Staff) {
   const passPost=completedPost.filter(p=>(p.post_score||0)>=75).length;
   const passRate=joined?Math.round(1000*passPost/joined)/10:0;
   const pairedGain=mean(paired.map(p=>(p.post_score||0)-(p.pre_score||0)));
+  // Program master tables are intentionally inaccessible to the runtime role.
+  // Detect the RBAP v1 profile from immutable, class-scoped snapshot keys.
+  const profile=(await db.query<{rbap:boolean}>(
+   "SELECT EXISTS(SELECT 1 FROM trainlive.class_item WHERE class_id=$1 AND item_key='BNT-Q1') AND EXISTS(SELECT 1 FROM trainlive.class_worksheet WHERE class_id=$1 AND ws_key='RBAP-W1') AS rbap",[staff.classId])).rows[0];
+  const isRbap=profile?.rbap===true;
+  // Use the mean of individual normalized gains for paired respondents.
+  // Perfect pre-test scores have a zero denominator and are excluded.
+  const eligibleGain=paired.filter(p=>p.pre_score!<100);
+  const rawGain=eligibleGain.length?eligibleGain.reduce((sum,p)=>sum+(p.post_score!-p.pre_score!)/(100-p.pre_score!),0)/eligibleGain.length:null;
+  const normalizedGain=rawGain===null?null:Math.round(rawGain*1000)/1000;
+  const postMean=mean(completedPost.map(p=>p.post_score!));
   const summary={
    participants:joined,pre_submitted:participants.filter(p=>p.pre_score!==null).length,
    post_submitted:completedPost.length,post_pass_75:passPost,
    post_pass_pct_of_enrolled:passRate,
    pre_mean:mean(participants.filter(p=>p.pre_score!==null).map(p=>p.pre_score!)),
-   post_mean:mean(completedPost.map(p=>p.post_score!)),
+   post_mean:postMean,
+   normalized_gain:normalizedGain,normalized_gain_count:eligibleGain.length,
+   outcome_profile:isRbap?'rbap':'default',
    paired_mean_gain:pairedGain,
-   target_post_met:joined>0&&passRate>=80,
-   target_gain_met:pairedGain!==null&&pairedGain>=20,
-   target_definitions:'post >=75 among all joined participants; gain = paired pre/post respondents only',
+   target_post_met:isRbap?(postMean!==null&&postMean>=75):joined>0&&passRate>=80,
+   target_gain_met:isRbap?(rawGain!==null&&rawGain>=0.4):pairedGain!==null&&pairedGain>=20,
+   target_definitions:isRbap?'RBAP: mean post-test >=75; mean individual normalized gain >=0.4 among paired respondents with pre <100; perfect pre-test excluded.':'post >=75 among all joined participants; gain = paired pre/post respondents only',
    attendance_note:'heartbeat_count approximates active minutes (heartbeat sent once per minute while tab is visible)'
   };
   const branding=(await db.query<{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}>(

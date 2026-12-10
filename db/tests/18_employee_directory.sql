@@ -1,0 +1,37 @@
+BEGIN;
+DO $$
+DECLARE c uuid; a uuid; b uuid; org uuid; foreign_org uuid; foreign_unit uuid; foreign_employee uuid; local_unit uuid; employee uuid; result jsonb; staff_count bigint;
+BEGIN
+ SELECT id INTO c FROM trainlive.class_session WHERE batch_no='A' ORDER BY created_at DESC LIMIT 1;
+ IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ SELECT p.organization_id INTO org FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.id=c;
+ INSERT INTO trainlive.organization(name,slug) VALUES('M04 Other Tenant','m04-other-tenant-ci') RETURNING id INTO foreign_org;
+ INSERT INTO trainlive.organization_unit(organization_id,code,name,kind) VALUES(foreign_org,'M04-FOREIGN','Other tenant unit','division') RETURNING id INTO foreign_unit;
+ INSERT INTO trainlive.employee_profile(organization_id,unit_id,employee_code,display_name) VALUES(foreign_org,foreign_unit,'M04-FOREIGN','Other Employee') RETURNING id INTO foreign_employee;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('m04-ci-admin@example.invalid','M04 Admin',true) RETURNING id INTO a;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m04-ci-observer@example.invalid','M04 Observer') RETURNING id INTO b;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,a,'facilitator'),(c,b,'observer');
+ SELECT count(*) INTO staff_count FROM trainlive.staff_user;
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',a::text,true);
+ local_unit:=trainlive.save_organization_unit(c,NULL,NULL,'M04-LOCAL','Local Division','division',true);
+ employee:=trainlive.save_employee_profile(c,NULL,local_unit,'M04-EMP','Test Employee','Analyst','L2',true);
+ result:=trainlive.employee_directory(c);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'employees') x WHERE x->>'id'=employee::text AND x->>'unitId'=local_unit::text) THEN RAISE EXCEPTION 'mapping missing'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(result->'employees') x WHERE x->>'id'=foreign_employee::text) THEN RAISE EXCEPTION 'tenant leak'; END IF;
+ BEGIN PERFORM trainlive.save_employee_profile(c,NULL,foreign_unit,'M04-BAD','Bad','Analyst','L2',true); RAISE EXCEPTION 'foreign unit allowed'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.save_employee_profile(c,foreign_employee,NULL,'M04-FOREIGN','Bad','Analyst','L2',true); RAISE EXCEPTION 'foreign employee edit allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.save_employee_profile(c,NULL,local_unit,'M04-EMP','Duplicate','','',true); RAISE EXCEPTION 'duplicate allowed'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ BEGIN PERFORM trainlive.save_organization_unit(c,local_unit,NULL,'M04-LOCAL','Local Division','division',false); RAISE EXCEPTION 'active employee orphaned'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ PERFORM trainlive.save_employee_profile(c,employee,local_unit,'M04-EMP','Updated Employee','Analyst','L3',false);
+ PERFORM trainlive.save_organization_unit(c,local_unit,NULL,'M04-LOCAL','Local Division','division',false);
+ BEGIN PERFORM trainlive.save_employee_profile(c,employee,local_unit,'M04-EMP','Updated Employee','Analyst','L3',true); RAISE EXCEPTION 'inactive unit accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',b::text,true);
+ BEGIN PERFORM trainlive.employee_directory(c); RAISE EXCEPTION 'observer read allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.save_employee_profile(c,NULL,NULL,'M04-BAD','Bad','','',true); RAISE EXCEPTION 'observer write allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM count(*) FROM trainlive.employee_profile; RAISE EXCEPTION 'direct access allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ IF (SELECT count(*) FROM trainlive.staff_user)<>staff_count THEN RAISE EXCEPTION 'employee provisioned login'; END IF;
+ IF NOT EXISTS(SELECT 1 FROM trainlive.audit_log WHERE actor_id=a AND action='employee.update' AND target=employee::text) THEN RAISE EXCEPTION 'missing audit'; END IF;
+END $$;
+ROLLBACK;

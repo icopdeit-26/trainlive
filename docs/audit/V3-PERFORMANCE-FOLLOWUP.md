@@ -1,0 +1,2 @@
+# WP06 performance follow-up
+Run 45861220397 on 49b3659 passed functional tests and npm audit zero vulnerabilities. Aggregate p95 269 ms (90 participants), 1543 ms (600), target 300 ms not met at 600. Join p95 4942 ms; worksheet POST 1711 ms and GET 1590 ms. Candidate reduces worksheet GET metadata round trips without changing regenerate_lk2, RLS, submission rules or scoring. Require exact SHA CI, benchmark and full staging. No merge/deploy; LMS OFF.

@@ -46,3 +46,6 @@ await assert.rejects(check(await sign({amr:undefined})),/MFA/);
 await assert.rejects(check(await sign({email_verified:false})),/Verified/);
 await assert.rejects(check(await sign({email:'staff@other.example.invalid'})),/domain/);
 console.log('PASS: Google issuer forms, hd enforcement, MFA, verified email and approved domain');
+
+function exact(id,actual){console.log('UAT_EXACT '+JSON.stringify({id,status:'PASS',actual,scope:'isolated unit assertion',sha:process.env.GITHUB_SHA||'local',run:process.env.GITHUB_RUN_ID||'local'}));}
+exact("UAT-AUTH-012","Verified email, hosted domain and MFA enforced");

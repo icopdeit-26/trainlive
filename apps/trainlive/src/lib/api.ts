@@ -3,12 +3,18 @@ import { z } from 'zod';
 import { readSession, type Session } from './auth';
 
 export const classParam=z.string().uuid();
-export async function guardClass(classId:string,kind?:Session['kind']) {
+export async function guardClass(
+ classId:string,
+ kind?:Session['kind'],
+ options?:{ allowCertificateOnly?:boolean }
+) {
  if(!classParam.safeParse(classId).success) return {response:NextResponse.json({error:'invalid class id'},{status:400})};
  const session=await readSession(classId);
  if(!session) return {response:NextResponse.json({error:'class token required or class mismatch'},{status:403})};
  if(kind && session.kind!==kind)
   return {response:NextResponse.json({error:'role not authorized'},{status:403})};
+ if(session.kind==='participant' && session.scope==='certificate_only' && !options?.allowCertificateOnly)
+  return {response:NextResponse.json({error:'certificate-only session cannot access classroom endpoints'},{status:403})};
  return {session};
 }
 export function privateError(e:unknown) {

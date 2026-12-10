@@ -1,5 +1,6 @@
 name: TrainLive integration
 on:
+  workflow_dispatch:
   push:
     paths:
       - "db/**"
@@ -7,7 +8,7 @@ on:
       - "tools/trainlive/**"
       - "apps/trainlive/**"
       - "deploy/hostinger/**"
-      - "docs/VERCEL-NEON-AUTH0-ACTIVATION.md"
+      - "docs/**"
       - ".dockerignore"
       - ".github/workflows/trainlive-ci.yml"
   pull_request:
@@ -17,7 +18,7 @@ on:
       - "tools/trainlive/**"
       - "apps/trainlive/**"
       - "deploy/hostinger/**"
-      - "docs/VERCEL-NEON-AUTH0-ACTIVATION.md"
+      - "docs/**"
       - ".dockerignore"
       - ".github/workflows/trainlive-ci.yml"
 
@@ -53,57 +54,85 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
+      - name: Validate 470-ID UAT evidence ledger
+        id: gate_01
+        run: node tools/trainlive/validate-uat-ledger.mjs
       - name: Check seed fidelity and shape
-        run: node tools/trainlive/validate-seed.mjs
-      - name: Apply database migrations
+        id: gate_02
         run: |
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/001_core.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/002_rls.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/003_runtime.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/004_worksheets.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/005_observer_audit.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/006_join_throttle.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/007_staff_oidc.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/008_production_preflight.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/009_join_throttle_multiclass.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/010_admin_class_create.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/011_class_lifecycle.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/012_class_close_guard.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/013_super_admin_sso_entry.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/014_latest_content_and_capacity.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/015_class_branding.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/016_lms_catalog.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/017_lms_learning.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/018_trainer_training_theme.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/019_admin_local_2fa.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/020_enterprise_role_catalog.sql
-          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/migrations/021_enterprise_role_workspace.sql
+          node tools/trainlive/validate-seed.mjs
+          node tools/trainlive/seed-rbap.mjs --validate
+      - name: Install database tooling
+        id: gate_03
+        run: npm install --prefix tools/trainlive --no-audit --no-fund
+      - name: Apply database migrations
+        id: gate_04
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          shopt -s nullglob
+          migrations=(db/migrations/[0-9][0-9][0-9]_*.sql)
+          test "${#migrations[@]}" -ge 60
+          for n in $(seq -w 001 060); do
+            matches=(db/migrations/"${n}"_*.sql)
+            test "${#matches[@]}" -eq 1 || { echo "Missing or duplicate migration: $n"; exit 1; }
+          done
+          node tools/trainlive/db-setup.mjs migrate
+          node tools/trainlive/db-setup.mjs status
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/12_enterprise_role_catalog.sql
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -v app_password=trainlive_ci_web_only -f deploy/hostinger/create-runtime-role.sql
+      - name: Upgrade from tracked migration 022 with existing class data
+        id: gate_05
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -c "CREATE DATABASE trainlive_upgrade_ci"
+          export DATABASE_URL_ADMIN="${DATABASE_URL_ADMIN%/*}/trainlive_upgrade_ci"
+          node tools/trainlive/db-setup.mjs migrate --through=022
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = 22
+          node tools/trainlive/seed.mjs
+          d="$(TZ=Asia/Makassar date +%F)"
+          node tools/trainlive/create-class.mjs "$d" UPGRADE-CI > /tmp/trainlive-upgrade.json
+          id="$(jq -r .class_id /tmp/trainlive-upgrade.json)"
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_session WHERE id='$id'")" = 1
+          node tools/trainlive/db-setup.mjs migrate
+          node tools/trainlive/db-setup.mjs status
+          # Require every migration in the checkout, including future additive migrations.
+          shopt -s nullglob
+          migrations=(db/migrations/[0-9][0-9][0-9]_*.sql)
+          test "${#migrations[@]}" -ge 60
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = "${#migrations[@]}"
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_session WHERE id='$id'")" = 1
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_item WHERE class_id='$id'")" = 17
+          node tools/trainlive/db-setup.mjs migrate
       - name: Real-PostgreSQL RLS isolation tests
+        id: gate_06
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/01_rls_isolation.sql
       - name: Auto-LK2 and worksheet points isolation
+        id: gate_07
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/02_worksheet.sql
       - name: Distributed join throttle test
+        id: gate_08
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/03_join_throttle.sql
       - name: Shared office IP and per-class join limiter
+        id: gate_09
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/06_join_throttle_multiclass.sql
-      - name: Install database tooling
-        run: npm install --prefix tools/trainlive --no-audit --no-fund
       - name: Seed v1 and v2 twice (idempotency and immutability)
+        id: gate_10
         run: |
           node tools/trainlive/seed.mjs
           node tools/trainlive/seed.mjs
-      - name: db-setup runner baseline, status and runtime preflight
+      - name: db-setup runner idempotency, status and runtime preflight
+        id: gate_11
         run: |
-          last="$(basename "$(ls db/migrations/0*.sql | tail -n 1)" | cut -c1-3)"
-          node tools/trainlive/db-setup.mjs migrate --baseline-through="$last"
+          node tools/trainlive/db-setup.mjs migrate
           node tools/trainlive/db-setup.mjs status
           node tools/trainlive/db-setup.mjs verify
           # The migration owner must never pass the runtime preflight.
           if DATABASE_URL_APP="$DATABASE_URL_ADMIN" node tools/trainlive/db-setup.mjs verify; then
             echo "owner login unexpectedly accepted as runtime"; exit 1; fi
       - name: Prove that the backup restores to a disposable isolated PostgreSQL
+        id: gate_12
         shell: bash
         run: |
           set -euo pipefail
@@ -117,39 +146,85 @@ jobs:
             sh -c 'pg_dump "$DATABASE_URL_ADMIN" --format=custom' > "$dump"
           bash deploy/hostinger/restore-drill.sh "$dump"
       - name: Create two independent classes with the same master
+        id: gate_13
         run: |
           d="$(TZ=Asia/Makassar date +%F)"
           node tools/trainlive/create-class.mjs "$d" A > /tmp/trainlive-class-a.json
           node tools/trainlive/create-class.mjs "$d" B > /tmp/trainlive-class-b.json
           test "$(jq -r '.class_id' /tmp/trainlive-class-a.json)" != "$(jq -r '.class_id' /tmp/trainlive-class-b.json)"
       - name: Enterprise workspace authorization and assignment lifecycle
+        id: gate_14
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/13_enterprise_workspace.sql
+      - name: Enterprise class flow and M01–M20 database security tests
+        id: gate_15
+        shell: bash
+        run: |
+          set -euo pipefail
+          export LC_ALL=C
+          shopt -s nullglob
+          tests=(db/tests/[0-9][0-9]_*.sql)
+          count=0
+          for test_file in "${tests[@]}"; do
+            number="$(basename "$test_file" | cut -c1-2)"
+            if (( 10#$number >= 14 )); then
+              echo "Running $test_file"
+              psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f "$test_file"
+              count=$((count+1))
+            fi
+          done
+          test "$count" -ge 36
+          for n in $(seq -w 14 49); do
+            matches=(db/tests/"${n}"_*.sql)
+            test "${#matches[@]}" -eq 1 || { echo "Missing or duplicate security test: $n"; exit 1; }
+          done
+          echo "PASS: $count enterprise SQL test files"
+
       - name: Staff OIDC binding, MFA-authorized class mapping and cross-class rejection
+        id: gate_16
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/04_staff_oidc.sql
       - name: Super Admin SSO route cannot grant access to unauthorized identities
+        id: gate_17
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/07_super_admin_sso_entry.sql
       - name: Branding is class-specific and only Super Admin can edit
+        id: gate_18
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/08_class_branding.sql
       - name: LMS tenant isolation and Super Admin catalog controls
+        id: gate_19
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/09_lms_catalog.sql
       - name: LMS published learning, enrollment and progress isolation
+        id: gate_20
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/10_lms_learning.sql
       - name: Trainer can customize class training theme while observer is denied
+        id: gate_21
         run: psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/11_trainer_training_theme.sql
       - name: Production preflight validates restricted runtime, RLS and published seed
+        id: gate_22
         run: psql "$DATABASE_URL_APP" -v ON_ERROR_STOP=1 -f db/tests/05_production_preflight.sql
       - name: Typecheck and build Next.js application
+        id: gate_23
         run: |
-          npm install --prefix apps/trainlive --no-audit --no-fund
+          npm ci --prefix apps/trainlive --no-audit --no-fund
           npm run typecheck --prefix apps/trainlive
           node --experimental-strip-types apps/trainlive/tests/oidc-issuer.mjs
           node --experimental-strip-types apps/trainlive/tests/oidc-google.mjs
           node --experimental-strip-types apps/trainlive/tests/themes.mjs
           node --experimental-strip-types apps/trainlive/tests/admin-2fa.mjs
+          node --experimental-strip-types apps/trainlive/tests/operations-telemetry.mjs
+          node --experimental-strip-types apps/trainlive/tests/operations-backup.mjs
+          node --experimental-strip-types apps/trainlive/tests/certificate-pdf.mjs
+          node --experimental-strip-types apps/trainlive/tests/csv-security.mjs
+          node --experimental-strip-types apps/trainlive/tests/csv-import.mjs
+          node --experimental-strip-types apps/trainlive/tests/ics-calendar.mjs
+          node --experimental-strip-types apps/trainlive/tests/live-state.mjs
+          node --experimental-strip-types apps/trainlive/tests/live-events.mjs
+          node --experimental-strip-types apps/trainlive/tests/pii-mask.mjs
+          node --experimental-strip-types apps/trainlive/tests/xlsx-export.mjs
+          node --experimental-strip-types apps/trainlive/tests/repo-security-audit.mjs
           npm run build --prefix apps/trainlive
       - name: Admin login page is served without a class ID
+        id: gate_24
         run: |
-          npm run start --prefix apps/trainlive -- -p 3350 > /tmp/trainlive-admin-login.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3350 > /tmp/trainlive-admin-login.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do
@@ -170,10 +245,45 @@ jobs:
           done
           echo 'PASS: default-off LMS routes and APIs are hidden'
           echo 'PASS: standalone admin entry route'
-      - name: Hostinger VPS Compose contract and container builds
+      - name: Local TOTP entry and disabled-mode fail-closed regression
+        id: gate_25
+        shell: bash
         run: |
+          set -euo pipefail
+          for mode in false true; do
+            port=3352
+            if [[ "$mode" == true ]]; then port=3353; fi
+            TRAINLIVE_ADMIN_LOCAL_2FA="$mode" npm run start --prefix apps/trainlive -- -p "$port" > /tmp/trainlive-auth-mode.log 2>&1 &
+            pid=$!
+            trap 'kill "$pid" 2>/dev/null || true' EXIT
+            for i in $(seq 1 60); do
+              if curl -fsS "http://localhost:$port/admin/login" > /tmp/trainlive-mode.html; then break; fi
+              sleep 1
+            done
+            grep -q 'Login Administrator' /tmp/trainlive-mode.html
+            if [[ "$mode" == true ]]; then
+              grep -q 'data-auth-mode="local-totp"' /tmp/trainlive-mode.html
+              grep -q 'id="admin-email"' /tmp/trainlive-mode.html
+            else
+              if grep -q 'data-auth-mode="local-totp"' /tmp/trainlive-mode.html; then exit 1; fi
+              for endpoint in login verify-2fa; do
+                status="$(curl -s -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "http://localhost:$port/api/auth/admin/$endpoint")"
+                test "$status" = 404
+              done
+            fi
+            kill "$pid" 2>/dev/null || true
+            wait "$pid" 2>/dev/null || true
+            trap - EXIT
+          done
+      - name: Hostinger VPS Compose contract and container builds
+        id: gate_26
+        run: |
+          docker compose --env-file deploy/hostinger/hostinger.env.example -f deploy/hostinger/compose.yaml -f deploy/hostinger/compose.shared-proxy.yaml config --format json | jq -e '.services.app.ports | length == 1 and all(.[]; .host_ip == "127.0.0.1")' >/dev/null
           bash -n deploy/hostinger/bootstrap.sh
           bash -n deploy/hostinger/backup.sh
+          bash -n deploy/hostinger/install-backup-timer.sh
+          bash -n deploy/hostinger/test-backup.sh
+          bash deploy/hostinger/test-backup.sh
           bash -n deploy/hostinger/preflight.sh
           bash -n deploy/hostinger/restore-drill.sh
           bash -n deploy/hostinger/smoke.sh
@@ -195,13 +305,14 @@ jobs:
           docker build -f deploy/hostinger/Dockerfile -t trainlive-hostinger-app-ci .
           docker build -f deploy/hostinger/Dockerfile.tools -t trainlive-hostinger-tools-ci .
       - name: Hostinger production denies manual staff JWT even without VERCEL_ENV
+        id: gate_27
         shell: bash
         run: |
           set -euo pipefail
           # Mimic non-Vercel production without using a real identity provider or bank data.
           env -u CI -u VERCEL_ENV NODE_ENV=production \
             TRAINLIVE_APP_ORIGIN=https://trainlive.rtiinstitute.id \
-            npm run start --prefix apps/trainlive -- -p 3341 > /tmp/trainlive-prod-guard.log 2>&1 &
+            node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3341 > /tmp/trainlive-prod-guard.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           class_id="$(jq -r '.class_id' /tmp/trainlive-class-a.json)"
@@ -223,18 +334,21 @@ jobs:
           curl -fsS "http://localhost:3341/api/auth/staff/status?classId=$class_id" | \
             jq -e '.configured==true and .manualAllowed==false and .authenticated==false'
           echo "PASS: real-domain Hostinger production rejects staff JWT bearer and requires SSO/MFA"
-      - name: Block critical production dependency vulnerabilities
+      - name: Block high and critical production dependency vulnerabilities
+        id: gate_28
         run: |
-          # npm install above generates a resolved lockfile for this exact CI run.
-          # Scan production dependencies only; never suppress critical findings.
-          npm audit --prefix apps/trainlive --omit=dev --audit-level=critical
-      - name: Block critical training-tool dependency vulnerabilities
-        run: npm audit --prefix tools/trainlive --omit=dev --audit-level=critical
+          # npm ci validates the committed lockfile. Fail on high or critical findings.
+          node -e "const p=require('./apps/trainlive/package-lock.json').packages; for(const [k,v] of Object.entries(p)) if(k.endsWith('/postcss') && v.version !== '8.5.33') throw Error('Unexpected PostCSS version '+v.version)"
+          npm audit --prefix apps/trainlive --omit=dev --audit-level=high
+      - name: Block high and critical training-tool dependency vulnerabilities
+        id: gate_29
+        run: npm audit --prefix tools/trainlive --omit=dev --audit-level=high
       - name: Staff report and CSV export are class-bound
+        id: gate_30
         shell: bash
         run: |
           set -euo pipefail
-          npm run start --prefix apps/trainlive -- -p 3335 > /tmp/trainlive-staff.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3335 > /tmp/trainlive-staff.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           for i in $(seq 1 60); do
@@ -373,10 +487,11 @@ jobs:
           test "$denied" = "403"
           echo "PASS: observer permissions are read-only"
       - name: REST cross-class token smoke test
+        id: gate_31
         shell: bash
         run: |
           set -euo pipefail
-          npm run start --prefix apps/trainlive -- -p 3333 > /tmp/trainlive-server.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3333 > /tmp/trainlive-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           for i in $(seq 1 60); do
@@ -402,12 +517,14 @@ jobs:
             http://localhost:3333/api/class/"$a_id"/items)"
           test "$code_ok" = "200"
           echo "PASS: REST token A gets 403 for class B, 200 for class A"
+          node tools/trainlive/test-uat-auth-tenant.mjs http://localhost:3333 "$a_id" "$b_id" "$a_code" /tmp/trainlive-cookies.txt
 
       - name: Concurrent 25-seat class acceptance
+        id: gate_32
         shell: bash
         run: |
           set -euo pipefail
-          npm run start --prefix apps/trainlive -- -p 3337 > /tmp/trainlive-capacity.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3337 > /tmp/trainlive-capacity.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           for i in $(seq 1 60); do
@@ -420,11 +537,12 @@ jobs:
           node tools/trainlive/test-capacity.mjs http://localhost:3337 "$code"
 
       - name: 600 concurrent synthetic joins across 24 isolated classes on one office IP
+        id: gate_33
         shell: bash
         timeout-minutes: 10
         run: |
           set -euo pipefail
-          npm run start --prefix apps/trainlive -- -p 3338 > /tmp/trainlive-600.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3338 > /tmp/trainlive-600.log 2>&1 &
           pid=$!
           trap 'kill "$pid" || true' EXIT
           for i in $(seq 1 60); do
@@ -442,12 +560,13 @@ jobs:
             http://localhost:3338 /tmp/trainlive-perf-codes.json
 
       - name: 25 real-browser synthetic participants and facilitator acceptance
+        id: gate_34
         shell: bash
         timeout-minutes: 15
         run: |
           set -euo pipefail
           ./tools/trainlive/node_modules/.bin/playwright install --with-deps chromium
-          npm run start --prefix apps/trainlive -- -p 3340 > /tmp/trainlive-browser-server.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3340 > /tmp/trainlive-browser-server.log 2>&1 &
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true; rm -f /tmp/trainlive-browser-staff-token' EXIT
           for i in $(seq 1 60); do
@@ -473,14 +592,126 @@ jobs:
           node tools/trainlive/test-browser-uat.mjs http://localhost:3340 \
             "$class_id" "$join_code" /tmp/trainlive-browser-staff-token "$other_id"
 
+      - name: Distributed SSE acceptance across two application processes
+        id: gate_35
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          set -euo pipefail
+          umask 077
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3356 > /tmp/trainlive-notify-a.log 2>&1 &
+          a=$!
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3357 > /tmp/trainlive-notify-b.log 2>&1 &
+          b=$!
+          token_file="$(mktemp)"
+          trap 'kill "$a" "$b" 2>/dev/null || true; rm -f "$token_file"' EXIT
+          for port in 3356 3357; do
+            for i in $(seq 1 60); do
+              if curl -fsS http://localhost:$port/api/health >/dev/null; then break; fi
+              sleep 1
+            done
+            curl -fsS http://localhost:$port/api/health | jq -e '.ready==true'
+          done
+          d="$(TZ=Asia/Makassar date +%F)"
+          fixture="$(TRAINLIVE_CLASS_CAPACITY=30 node tools/trainlive/create-class.mjs "$d" DISTRIBUTED-SSE)"
+          class_id="$(jq -r '.class_id' <<<"$fixture")"
+          join_code="$(jq -r '.join_code' <<<"$fixture")"
+          node tools/trainlive/provision-facilitator.mjs "$class_id" distributed-sse@example.invalid | tail -n 1 > "$token_file"
+          node tools/trainlive/test-distributed-sse.mjs http://localhost:3356 http://localhost:3357 "$class_id" "$join_code" "$token_file"
+
+      - name: Distributed SSE three-class 90-subscriber acceptance
+        id: gate_36
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          umask 077
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3358 > /tmp/trainlive-sse-multi-a.log 2>&1 &
+          a=$!
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3359 > /tmp/trainlive-sse-multi-b.log 2>&1 &
+          b=$!
+          fixture="$(mktemp)"
+          trap 'kill "$a" "$b" 2>/dev/null || true; rm -f "$fixture" "$fixture.json"' EXIT
+          for port in 3358 3359; do
+            for i in $(seq 1 60); do
+              if curl -fsS http://localhost:$port/api/health >/dev/null; then break; fi
+              sleep 1
+            done
+            curl -fsS http://localhost:$port/api/health | jq -e '.ready==true'
+          done
+          d="$(TZ=Asia/Makassar date +%F)"
+          for n in $(seq 1 3); do
+            c="$(TRAINLIVE_CLASS_CAPACITY=30 node tools/trainlive/create-class.mjs "$d" "SSE-MULTI-$n")"
+            id="$(jq -r '.class_id' <<<"$c")"
+            code="$(jq -r '.join_code' <<<"$c")"
+            tok="$(node tools/trainlive/provision-facilitator.mjs "$id" "sse-multi-$n@example.invalid" | tail -n 1)"
+            jq -nc --arg i "$id" --arg c "$code" --arg t "$tok" '{class_id:$i,join_code:$c,staff_token:$t}' >> "$fixture"
+          done
+          jq -s . "$fixture" > "$fixture.json"
+          node tools/trainlive/test-distributed-multiclass.mjs http://localhost:3358 http://localhost:3359 "$fixture.json"
+
+      - name: RBAP pilot PostgreSQL provisioning and assessment acceptance
+        id: gate_40
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          test "$CI" = true
+          test "$DATABASE_URL_ADMIN" = 'postgresql://trainlive_owner:trainlive_ci_only@localhost:5432/trainlive'
+          node tools/trainlive/test-rbap-provision.mjs
+          umask 077
+          fixture="$(mktemp)"
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3347 > /tmp/trainlive-rbap.log 2>&1 &
+          pid=$!
+          finish_rbap() {
+            rc=$?
+            trap - EXIT
+            if [ "$rc" -ne 0 ]; then
+              grep -oE 'trainlive request failed; code=([A-Z0-9]{5}|UNCLASSIFIED)' /tmp/trainlive-rbap.log | sort | uniq -c || true
+            fi
+            kill "$pid" 2>/dev/null || true
+            rm -f "$fixture" "$fixture.json"
+            exit "$rc"
+          }
+          trap finish_rbap EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3347/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3347/api/health | jq -e '.ready==true'
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -c "TRUNCATE trainlive.join_throttle"
+          d="$(TZ=Asia/Jakarta date +%F)"
+          for n in 1 2; do
+            c="$(node tools/trainlive/seed-rbap.mjs --create-class "$d" "RBAP-API-$n" 30)"
+            id="$(jq -r .class_id <<<"$c")"
+            code="$(jq -r .join_code <<<"$c")"
+            psql "$DATABASE_URL_ADMIN" -q -v ON_ERROR_STOP=1 -c "UPDATE trainlive.class_item SET timer_sec=600 WHERE class_id='$id' AND timer_sec>0 AND type<>'test'"
+            tok="$(node tools/trainlive/provision-facilitator.mjs "$id" "rbap-api-$n@example.invalid" | tail -n 1)"
+            jq -nc --arg i "$id" --arg c "$code" --arg t "$tok" '{class_id:$i,join_code:$c,staff_token:$t}' >> "$fixture"
+          done
+          jq -s . "$fixture" > "$fixture.json"
+          node tools/trainlive/test-multiclass-sim.mjs http://localhost:3347 "$fixture.json" 30 rbap
+
       - name: 3 parallel classes x 30+ participants — full session API simulation and browser UAT
+        id: gate_37
         shell: bash
         timeout-minutes: 20
         run: |
           set -euo pipefail
-          npm run start --prefix apps/trainlive -- -p 3342 > /tmp/trainlive-multiclass.log 2>&1 &
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3342 > /tmp/trainlive-multiclass.log 2>&1 &
           pid=$!
-          trap 'kill "$pid" 2>/dev/null || true; rm -f /tmp/trainlive-multiclass-*.json' EXIT
+          # Preserve only bounded, redacted SQLSTATE diagnostics; never raw logs/tokens.
+          finish_multiclass() {
+            rc=$?
+            trap - EXIT
+            if [ "$rc" -ne 0 ]; then
+              grep -oE 'trainlive request failed; code=([A-Z0-9]{5}|UNCLASSIFIED)' /tmp/trainlive-multiclass.log | sort | uniq -c || true
+            fi
+            kill "$pid" 2>/dev/null || true
+            rm -f /tmp/trainlive-multiclass-*.json
+            exit "$rc"
+          }
+          trap finish_multiclass EXIT
           for i in $(seq 1 60); do
             if curl -fsS http://localhost:3342/api/health >/dev/null; then break; fi
             sleep 1
@@ -506,3 +737,159 @@ jobs:
           node tools/trainlive/test-multiclass-sim.mjs http://localhost:3342 /tmp/trainlive-multiclass-SIM.json 30
           make_classes UI --leave-scheduled
           node tools/trainlive/test-ui-multiclass.mjs http://localhost:3342 /tmp/trainlive-multiclass-UI.json 32 2
+
+      - name: M01–M05 enterprise browser core acceptance
+        id: gate_38
+        shell: bash
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          umask 077
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3345 > /tmp/trainlive-enterprise.log 2>&1 &
+          pid=$!
+          token_file="$(mktemp)"
+          trap 'kill "$pid" 2>/dev/null || true; rm -f "$token_file"' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3345/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3345/api/health | jq -e '.ready==true'
+          d="$(TZ=Asia/Makassar date +%F)"
+          node tools/trainlive/create-class.mjs "$d" ENTERPRISE-UAT > /tmp/trainlive-enterprise-class.json
+          id="$(jq -r .class_id /tmp/trainlive-enterprise-class.json)"
+          other="$(jq -r .class_id /tmp/trainlive-class-b.json)"
+          node tools/trainlive/provision-facilitator.mjs "$id" enterprise-uat@example.invalid "Enterprise UAT" --leave-scheduled | tail -n 1 > "$token_file"
+          node tools/trainlive/promote-admin.mjs "$id" enterprise-uat@example.invalid APPROVE-TRAINLIVE-SUPER-ADMIN
+          node tools/trainlive/test-enterprise-b01-b04.mjs http://localhost:3345 "$id" "$other" "$token_file"
+
+      - name: 600 synthetic participants across 20 full-session classes
+        id: gate_39
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          set -euo pipefail
+          umask 077
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3346 > /tmp/trainlive-full600.log 2>&1 &
+          pid=$!
+          fixture="$(mktemp)"
+          trap 'kill "$pid" 2>/dev/null || true; rm -f "$fixture"' EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3346/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3346/api/health | jq -e '.ready==true'
+          # This is a disposable CI database, never a hosted environment.
+          test "$CI" = true
+          test "$DATABASE_URL_ADMIN" = 'postgresql://trainlive_owner:trainlive_ci_only@localhost:5432/trainlive'
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -c "TRUNCATE trainlive.join_throttle"
+          d="$(TZ=Asia/Makassar date +%F)"
+          for n in $(seq 1 20); do
+            c="$(node tools/trainlive/create-class.mjs "$d" "FULL600-$n")"
+            id="$(jq -r .class_id <<<"$c")"
+            code="$(jq -r .join_code <<<"$c")"
+            psql "$DATABASE_URL_ADMIN" -q -v ON_ERROR_STOP=1 -c "UPDATE trainlive.class_item SET timer_sec=600 WHERE class_id='$id' AND timer_sec>0"
+            tok="$(node tools/trainlive/provision-facilitator.mjs "$id" "full600-$n@example.invalid" | tail -n 1)"
+            jq -nc --arg i "$id" --arg c "$code" --arg t "$tok" '{class_id:$i,join_code:$c,staff_token:$t}' >> "$fixture"
+          done
+          jq -s . "$fixture" > "$fixture.json"
+          trap 'kill "$pid" 2>/dev/null || true; rm -f "$fixture" "$fixture.json"' EXIT
+          node tools/trainlive/test-multiclass-sim.mjs http://localhost:3346 "$fixture.json" 30
+
+      - name: Record sanitized CI gate outcomes
+        if: ${{ always() }}
+        shell: bash
+        env:
+          GATE_01: ${{ steps.gate_01.outcome }}
+          GATE_02: ${{ steps.gate_02.outcome }}
+          GATE_03: ${{ steps.gate_03.outcome }}
+          GATE_04: ${{ steps.gate_04.outcome }}
+          GATE_05: ${{ steps.gate_05.outcome }}
+          GATE_06: ${{ steps.gate_06.outcome }}
+          GATE_07: ${{ steps.gate_07.outcome }}
+          GATE_08: ${{ steps.gate_08.outcome }}
+          GATE_09: ${{ steps.gate_09.outcome }}
+          GATE_10: ${{ steps.gate_10.outcome }}
+          GATE_11: ${{ steps.gate_11.outcome }}
+          GATE_12: ${{ steps.gate_12.outcome }}
+          GATE_13: ${{ steps.gate_13.outcome }}
+          GATE_14: ${{ steps.gate_14.outcome }}
+          GATE_15: ${{ steps.gate_15.outcome }}
+          GATE_16: ${{ steps.gate_16.outcome }}
+          GATE_17: ${{ steps.gate_17.outcome }}
+          GATE_18: ${{ steps.gate_18.outcome }}
+          GATE_19: ${{ steps.gate_19.outcome }}
+          GATE_20: ${{ steps.gate_20.outcome }}
+          GATE_21: ${{ steps.gate_21.outcome }}
+          GATE_22: ${{ steps.gate_22.outcome }}
+          GATE_23: ${{ steps.gate_23.outcome }}
+          GATE_24: ${{ steps.gate_24.outcome }}
+          GATE_25: ${{ steps.gate_25.outcome }}
+          GATE_26: ${{ steps.gate_26.outcome }}
+          GATE_27: ${{ steps.gate_27.outcome }}
+          GATE_28: ${{ steps.gate_28.outcome }}
+          GATE_29: ${{ steps.gate_29.outcome }}
+          GATE_30: ${{ steps.gate_30.outcome }}
+          GATE_31: ${{ steps.gate_31.outcome }}
+          GATE_32: ${{ steps.gate_32.outcome }}
+          GATE_33: ${{ steps.gate_33.outcome }}
+          GATE_34: ${{ steps.gate_34.outcome }}
+          GATE_35: ${{ steps.gate_35.outcome }}
+          GATE_36: ${{ steps.gate_36.outcome }}
+          GATE_37: ${{ steps.gate_37.outcome }}
+          GATE_38: ${{ steps.gate_38.outcome }}
+          GATE_39: ${{ steps.gate_39.outcome }}
+          GATE_40: ${{ steps.gate_40.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir -p ci-evidence
+          report=ci-evidence/gate-outcomes.tsv
+          printf 'gate\tname\toutcome\n' > "$report"
+          printf '%s\t%s\t%s\n' 'gate_01' 'Validate 470-ID UAT evidence ledger' "$GATE_01" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_02' 'Check seed fidelity and shape' "$GATE_02" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_03' 'Install database tooling' "$GATE_03" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_04' 'Apply database migrations' "$GATE_04" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_05' 'Upgrade from tracked migration 022 with existing class data' "$GATE_05" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_06' 'Real-PostgreSQL RLS isolation tests' "$GATE_06" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_07' 'Auto-LK2 and worksheet points isolation' "$GATE_07" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_08' 'Distributed join throttle test' "$GATE_08" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_09' 'Shared office IP and per-class join limiter' "$GATE_09" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_10' 'Seed v1 and v2 twice (idempotency and immutability)' "$GATE_10" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_11' 'db-setup runner idempotency, status and runtime preflight' "$GATE_11" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_12' 'Prove that the backup restores to a disposable isolated PostgreSQL' "$GATE_12" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_13' 'Create two independent classes with the same master' "$GATE_13" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_14' 'Enterprise workspace authorization and assignment lifecycle' "$GATE_14" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_15' 'Enterprise class flow and M01–M20 database security tests' "$GATE_15" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_16' 'Staff OIDC binding, MFA-authorized class mapping and cross-class rejection' "$GATE_16" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_17' 'Super Admin SSO route cannot grant access to unauthorized identities' "$GATE_17" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_18' 'Branding is class-specific and only Super Admin can edit' "$GATE_18" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_19' 'LMS tenant isolation and Super Admin catalog controls' "$GATE_19" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_20' 'LMS published learning, enrollment and progress isolation' "$GATE_20" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_21' 'Trainer can customize class training theme while observer is denied' "$GATE_21" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_22' 'Production preflight validates restricted runtime, RLS and published seed' "$GATE_22" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_23' 'Typecheck and build Next.js application' "$GATE_23" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_24' 'Admin login page is served without a class ID' "$GATE_24" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_25' 'Local TOTP entry and disabled-mode fail-closed regression' "$GATE_25" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_26' 'Hostinger VPS Compose contract and container builds' "$GATE_26" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_27' 'Hostinger production denies manual staff JWT even without VERCEL_ENV' "$GATE_27" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_28' 'Block high and critical production dependency vulnerabilities' "$GATE_28" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_29' 'Block high and critical training-tool dependency vulnerabilities' "$GATE_29" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_30' 'Staff report and CSV export are class-bound' "$GATE_30" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_31' 'REST cross-class token smoke test' "$GATE_31" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_32' 'Concurrent 25-seat class acceptance' "$GATE_32" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_33' '600 concurrent synthetic joins across 24 isolated classes on one office IP' "$GATE_33" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_34' '25 real-browser synthetic participants and facilitator acceptance' "$GATE_34" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_35' 'Distributed SSE acceptance across two application processes' "$GATE_35" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_36' 'Distributed SSE three-class 90-subscriber acceptance' "$GATE_36" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_37' '3 parallel classes x 30+ participants — full session API simulation and browser UAT' "$GATE_37" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_38' 'M01–M05 enterprise browser core acceptance' "$GATE_38" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_39' '600 synthetic participants across 20 full-session classes' "$GATE_39" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_40' 'RBAP pilot PostgreSQL provisioning and assessment acceptance' "$GATE_40" >> "$report"
+          cat "$report" >> "$GITHUB_STEP_SUMMARY"
+      - name: Upload sanitized CI gate evidence
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: trainlive-gate-outcomes-${{ github.run_attempt }}
+          path: ci-evidence/gate-outcomes.tsv
+          retention-days: 14
+          if-no-files-found: error

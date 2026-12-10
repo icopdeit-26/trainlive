@@ -16,7 +16,13 @@ if [[ ! -f "$env_file" ]]; then
 fi
 chmod 600 "$env_file"
 # Operator environment/Compose validation must PASS before writing any data.
-bash "$script_dir/preflight.sh"
+# Require explicit environment selection; production cannot accidentally use staging checks.
+release_domain="$(sed -n 's/^TRAINLIVE_DOMAIN=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+case "$release_domain" in
+ staging-trainlive.rtiinstitute.id) bash "$script_dir/preflight.sh" --staging-check ;;
+ trainlive.rtiinstitute.id) bash "$script_dir/preflight.sh" --release-check ;;
+ *) echo "NO-GO: unapproved TrainLive release hostname" >&2; exit 1 ;;
+esac
 read_var() { sed -n "s/^$1=//p" "$env_file" | tail -n 1 | tr -d '\r'; }
 db_owner_pass="$(read_var POSTGRES_PASSWORD)"
 db_app_pass="$(read_var TRAINLIVE_APP_DB_PASSWORD)"
@@ -40,7 +46,16 @@ if [[ "$local_2fa" != "true" && ( -z "$issuer" || "$issuer" == *example.org* || 
   echo "Enable TRAINLIVE_ADMIN_LOCAL_2FA=true or configure a real MFA-backed OIDC provider first." >&2
   exit 1
 fi
-compose() { docker compose --env-file "$env_file" -f "$compose_file" "$@"; }
+proxy_mode="$(sed -n 's/^TRAINLIVE_HOSTINGER_PROXY_MODE=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+proxy_mode="${proxy_mode:-bundled}"
+compose_files=(-f "$compose_file")
+services=(app proxy)
+case "$proxy_mode" in
+  bundled) ;;
+  shared) compose_files+=(-f "$script_dir/compose.shared-proxy.yaml"); services=(app) ;;
+  *) echo "NO-GO: invalid proxy mode" >&2; exit 1 ;;
+esac
+compose() { docker compose --env-file "$env_file" "${compose_files[@]}" "$@"; }
 compose config --quiet
 compose up -d db
 
@@ -73,7 +88,7 @@ compose run --rm tools tools/trainlive/seed.mjs
 compose run --rm tools tools/trainlive/db-setup.mjs verify
 compose run --rm tools tools/trainlive/db-setup.mjs status
 
-compose up -d --build app proxy
+compose up -d --build "${services[@]}"
 
 app_ready=false
 for i in $(seq 1 30); do

@@ -1,0 +1,38 @@
+BEGIN;
+DO $$
+DECLARE c uuid; org uuid; own_program uuid; other_org uuid; other_program uuid; employee uuid; foreign_employee uuid; admin_id uuid; hrd_id uuid; observer_id uuid; need_id uuid; result jsonb;
+BEGIN
+ SELECT s.id,p.organization_id,p.id INTO c,org,own_program FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.batch_no='A' LIMIT 1;
+ IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ INSERT INTO trainlive.organization(name,slug) VALUES('M08 Foreign Tenant','m08-foreign-ci') RETURNING id INTO other_org;
+ INSERT INTO trainlive.program(organization_id,code,title) VALUES(other_org,'M08-FOREIGN','Foreign training') RETURNING id INTO other_program;
+ INSERT INTO trainlive.employee_profile(organization_id,employee_code,display_name) VALUES(org,'M08-LOCAL','Local employee') RETURNING id INTO employee;
+ INSERT INTO trainlive.employee_profile(organization_id,employee_code,display_name) VALUES(other_org,'M08-OTHER','Foreign employee') RETURNING id INTO foreign_employee;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('m08-admin@example.invalid','TNA admin',true) RETURNING id INTO admin_id;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m08-hrd@example.invalid','TNA HRD') RETURNING id INTO hrd_id;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m08-observer@example.invalid','TNA observer') RETURNING id INTO observer_id;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,admin_id,'facilitator'),(c,hrd_id,'observer'),(c,observer_id,'observer');
+ INSERT INTO trainlive.enterprise_tenant_staff_role(organization_id,staff_id,role_code,granted_by) VALUES(org,hrd_id,'hrd',admin_id);
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',hrd_id::text,true);
+ need_id:=trainlive.enterprise_save_tna(c,NULL,employee,own_program,2027,'Risk management',1,5,5,'planned');
+ result:=trainlive.enterprise_tna(c,2027);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'needs') x WHERE x->>'id'=need_id::text AND x->>'gap'='4' AND x->>'score'='20') THEN RAISE EXCEPTION 'gap calculation incorrect'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(result->'employees') x WHERE x->>'id'=foreign_employee::text) OR EXISTS(SELECT 1 FROM jsonb_array_elements(result->'programs') x WHERE x->>'id'=other_program::text) THEN RAISE EXCEPTION 'cross tenant disclosure'; END IF;
+ BEGIN PERFORM trainlive.enterprise_save_tna(c,NULL,foreign_employee,own_program,2027,'Foreign need',1,5,5,'planned'); RAISE EXCEPTION 'foreign employee accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_save_tna(c,NULL,employee,other_program,2027,'Foreign program',1,5,5,'planned'); RAISE EXCEPTION 'foreign program accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_save_tna(c,NULL,employee,NULL,2027,'Unmapped plan',1,5,5,'planned'); RAISE EXCEPTION 'unmapped plan accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_save_tna(c,NULL,employee,own_program,2027,'Invalid level',0,5,5,'planned'); RAISE EXCEPTION 'invalid level accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_save_tna(c,NULL,employee,own_program,2027,'Risk management',1,5,5,'planned'); RAISE EXCEPTION 'duplicate accepted'; EXCEPTION WHEN unique_violation THEN NULL; END;
+ PERFORM trainlive.enterprise_save_tna(c,need_id,employee,own_program,2027,'Risk management',5,4,5,'completed');
+ result:=trainlive.enterprise_tna(c,2027);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'needs') x WHERE x->>'id'=need_id::text AND x->>'gap'='0' AND x->>'score'='0' AND x->>'status'='completed') THEN RAISE EXCEPTION 'updated gap incorrect'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(trainlive.enterprise_tna(c,2028)->'needs') x WHERE x->>'id'=need_id::text) THEN RAISE EXCEPTION 'wrong year disclosure'; END IF;
+ PERFORM set_config('trainlive.staff_id',observer_id::text,true);
+ BEGIN PERFORM trainlive.enterprise_tna(c,2027); RAISE EXCEPTION 'observer read allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_save_tna(c,need_id,employee,own_program,2027,'Risk management',1,5,5,'planned'); RAISE EXCEPTION 'observer write allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM count(*) FROM trainlive.training_need; RAISE EXCEPTION 'direct access allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ IF NOT EXISTS(SELECT 1 FROM trainlive.audit_log WHERE actor_id=hrd_id AND action='tna.update' AND target=need_id::text) THEN RAISE EXCEPTION 'audit missing'; END IF;
+END $$;
+ROLLBACK;

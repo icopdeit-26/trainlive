@@ -4,7 +4,7 @@ import { transaction } from '@/lib/db';
 import { guardClass,privateError,requireSameOrigin } from '@/lib/api';
 export const runtime='nodejs';
 const schema=z.object({
- worksheetId:z.string().uuid(),data:z.record(z.unknown()),submit:z.boolean(),
+ worksheetId:z.string().uuid(),data:z.record(z.string(),z.unknown()),submit:z.boolean(),
  confirmNoSensitiveData:z.boolean().optional()
 }).strict();
 type Field={id:string;type:string;required?:boolean;options?:string[]};
@@ -47,12 +47,11 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
    const rows=(await db.query(
     "SELECT w.id,w.ws_key,w.title,w.module_no,w.slide_ref,w.payload,w.due_at,s.data_json,s.status,s.submitted_at FROM trainlive.class_worksheet w LEFT JOIN trainlive.worksheet_submission s ON s.class_id=w.class_id AND s.class_worksheet_id=w.id AND s.participant_id=$2 WHERE w.class_id=$1 ORDER BY w.module_no,w.ws_key",
     [s.classId,s.participantId])).rows;
-   const branding=(await db.query<{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}>(
-    'SELECT client_name AS "clientName",training_title AS "trainingTitle",training_subtitle AS "trainingSubtitle",theme_preset AS "themePreset" FROM trainlive.class_session WHERE id=$1',
-    [s.classId])).rows[0];
-   const participant=(await db.query<{displayName:string;unit:string}>(
-    'SELECT display_name AS "displayName",unit FROM trainlive.participant WHERE id=$1 AND class_id=$2',
-    [s.participantId,s.classId])).rows[0];
+   const context=(await db.query<{branding:{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string};participant:{displayName:string;unit:string}|null}>(
+    "SELECT jsonb_build_object('clientName',c.client_name,'trainingTitle',c.training_title,'trainingSubtitle',c.training_subtitle,'themePreset',c.theme_preset) AS branding, CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('displayName',p.display_name,'unit',p.unit) END AS participant FROM trainlive.class_session c LEFT JOIN trainlive.participant p ON p.class_id=c.id AND p.id=$2::uuid WHERE c.id=$1",
+    [s.classId,s.participantId])).rows[0];
+   const branding=context?.branding;
+   const participant=context?.participant??undefined;
    return {rows,branding,participant};
   });
   return NextResponse.json({worksheets:rows,branding,participant},{headers:{'Cache-Control':'no-store'}});
@@ -72,22 +71,26 @@ export async function POST(req:Request,{params}:{params:Promise<{classId:string}
   return NextResponse.json({error:'Periksa NIK, nomor rekening, dan data rahasia bank sebelum menyimpan.'},{status:400});
  try {
   return await transaction({classId:s.classId,participantId:s.participantId},async db=>{
-   const ws=(await db.query<Ws>(
-    'SELECT id,ws_key,payload,due_at FROM trainlive.class_worksheet WHERE class_id=$1 AND id=$2',
+   // One RLS-scoped statement retrieves the worksheet and its deadline context.
+   const ws=(await db.query<Ws & {due:boolean;max_target:string}>(
+    "SELECT w.id,w.ws_key,w.payload,w.due_at,now()<=w.due_at AS due,((c.start_at AT TIME ZONE c.timezone)::date+30)::text AS max_target FROM trainlive.class_worksheet w JOIN trainlive.class_session c ON c.id=w.class_id WHERE w.class_id=$1 AND w.id=$2",
     [s.classId,worksheetId])).rows[0];
    if(!ws)return NextResponse.json({error:'Worksheet tidak ditemukan di kelas Anda.'},{status:403});
    if(ws.ws_key==='LK2')return NextResponse.json({error:'LK2 dihasilkan otomatis.'},{status:403});
-   const time=(await db.query<{due:boolean;max_target:string}>(
-    "SELECT now() <= $1::timestamptz AS due,((start_at AT TIME ZONE timezone)::date+30)::text AS max_target FROM trainlive.class_session WHERE id=$2",
-    [ws.due_at,s.classId])).rows[0];
-   if(!time?.due)return NextResponse.json({error:'Batas pengumpulan sudah berlalu.'},{status:409});
+   if(!ws.due)return NextResponse.json({error:'Batas pengumpulan sudah berlalu.'},{status:409});
    if(submit){
-    const reason=checkData(ws,data,time.max_target);
+    const reason=checkData(ws,data,ws.max_target);
     if(reason)return NextResponse.json({error:reason},{status:400});
    }
-   const saved=(await db.query(
-    "INSERT INTO trainlive.worksheet_submission(class_id,class_worksheet_id,participant_id,data_json,status,submitted_at) VALUES($1,$2,$3,$4,$5,CASE WHEN $5='submitted' THEN now() ELSE NULL END) ON CONFLICT(class_id,class_worksheet_id,participant_id) DO UPDATE SET data_json=EXCLUDED.data_json,status=EXCLUDED.status,submitted_at=EXCLUDED.submitted_at WHERE trainlive.worksheet_submission.status='draft' RETURNING id,status",
-    [s.classId,worksheetId,s.participantId,dataString,submit?'submitted':'draft'])).rows[0];
+   // INSERT DO NOTHING avoids the UPDATE RLS USING check on a locked row.
+   // A separate conditional UPDATE observes the winning concurrent transaction.
+   const values=[s.classId,worksheetId,s.participantId,dataString,submit?'submitted':'draft'];
+   let saved=(await db.query(
+    "INSERT INTO trainlive.worksheet_submission(class_id,class_worksheet_id,participant_id,data_json,status,submitted_at) VALUES($1,$2,$3,$4,$5,CASE WHEN $5='submitted' THEN now() ELSE NULL END) ON CONFLICT(class_id,class_worksheet_id,participant_id) DO NOTHING RETURNING id,status",
+    values)).rows[0];
+   if(!saved) saved=(await db.query(
+    "UPDATE trainlive.worksheet_submission SET data_json=$4,status=$5,submitted_at=CASE WHEN $5='submitted' THEN now() ELSE NULL END WHERE class_id=$1 AND class_worksheet_id=$2 AND participant_id=$3 AND status='draft' RETURNING id,status",
+    values)).rows[0];
    if(!saved)return NextResponse.json({error:'Worksheet sudah disubmit dan terkunci.'},{status:409});
    const point=submit?(await db.query('SELECT trainlive.award_worksheet($1) awarded',[worksheetId])).rows[0].awarded:false;
    return NextResponse.json({saved:true,status:saved.status,pointsAwarded:point?20:0});

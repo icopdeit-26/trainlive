@@ -77,7 +77,7 @@ DNS A record unchanged; add a dedicated `trainlive` record.
 ## 1. Clone and provision secrets
 
 ```bash
-git clone https://github.com/serayamg/trainlive.git
+git clone https://github.com/icopdeit-26/trainlive.git
 cd trainlive
 cp deploy/hostinger/hostinger.env.example deploy/hostinger/hostinger.env
 chmod 600 deploy/hostinger/hostinger.env
@@ -292,3 +292,6 @@ automated H+1/H+7/H+30/H+60 follow-up are separate P1/P2 deliverables.
 This change cannot change DNS, buy a VPS, read Hostinger secrets, provision
 an enterprise identity provider, or certify the application as live. The operator
 must perform those steps in the Hostinger/DNS/IdP accounts and supply test evidence.
+
+### Shared proxy operator mode
+Set `TRAINLIVE_HOSTINGER_PROXY_MODE=shared` in the private environment file before preflight, bootstrap or upgrade. The scripts use the loopback-only override and do not start bundled Caddy. Before switching an existing installation, the operator must separately stop any existing bundled proxy and confirm the trusted HTTPS ingress overwrites forwarding headers. No automatic proxy cutover is performed.

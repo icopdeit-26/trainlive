@@ -1,0 +1,32 @@
+BEGIN;
+DO $$
+DECLARE c uuid; other_class uuid; staff uuid; learner uuid; eval_item uuid; baseline jsonb; result jsonb; before_count integer; after_count integer;
+BEGIN
+ SELECT id INTO c FROM trainlive.class_session WHERE batch_no='A' LIMIT 1;
+ SELECT id INTO other_class FROM trainlive.class_session WHERE batch_no='B' LIMIT 1;
+ SELECT id INTO eval_item FROM trainlive.class_item WHERE class_id=c AND item_key='EVAL' AND type='survey';
+ IF c IS NULL OR other_class IS NULL OR eval_item IS NULL THEN RAISE EXCEPTION 'fixtures missing'; END IF;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m17-staff@example.invalid','Evaluation observer') RETURNING id INTO staff;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,staff,'observer');
+ INSERT INTO trainlive.participant(class_id,display_name,unit,consent_at) VALUES(c,'M17 synthetic learner','CI',now()) RETURNING id INTO learner;
+ UPDATE trainlive.class_item SET state='closed',hidden=false WHERE id=eval_item;
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',staff::text,true);
+ baseline:=trainlive.training_evaluation_overview(c);
+ EXECUTE 'RESET ROLE';
+ INSERT INTO trainlive.response(class_id,class_item_id,participant_id,answer_json) VALUES(c,eval_item,learner,'{}');
+ INSERT INTO trainlive.followup(class_id,participant_id,stage,sent_at,completed_at) VALUES(c,learner,'h7',now(),now());
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ result:=trainlive.training_evaluation_overview(c);
+ SELECT (x->>'responses')::int INTO before_count FROM jsonb_array_elements(baseline->'reaction') x WHERE x->>'id'=eval_item::text;
+ SELECT (x->>'responses')::int INTO after_count FROM jsonb_array_elements(result->'reaction') x WHERE x->>'id'=eval_item::text;
+ IF before_count IS NULL OR after_count IS DISTINCT FROM before_count+1 THEN RAISE EXCEPTION 'survey count incorrect'; END IF;
+ SELECT (x->>'completed')::int INTO before_count FROM jsonb_array_elements(baseline->'behavior') x WHERE x->>'stage'='h7';
+ SELECT (x->>'completed')::int INTO after_count FROM jsonb_array_elements(result->'behavior') x WHERE x->>'stage'='h7';
+ IF before_count IS NULL OR after_count IS DISTINCT FROM before_count+1 THEN RAISE EXCEPTION 'followup count incorrect'; END IF;
+ IF result->'learning' IS DISTINCT FROM trainlive.assessment_overview(c,75) OR result->'results'->>'status' IS DISTINCT FROM 'not_measured' OR result::text LIKE '%M17 synthetic learner%' THEN RAISE EXCEPTION 'evaluation integration or privacy failed'; END IF;
+ BEGIN PERFORM trainlive.training_evaluation_overview(other_class); RAISE EXCEPTION 'cross class allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id','',true),set_config('trainlive.participant_id',learner::text,true);
+ BEGIN PERFORM trainlive.training_evaluation_overview(c); RAISE EXCEPTION 'participant overview access'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;

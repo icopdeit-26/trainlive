@@ -61,6 +61,7 @@ function AdminLoginIllustration(){
 
 export default function AdminLoginPage(){
  const configured=Boolean(staffOIDCConfig());
+ const localEnabled=process.env.TRAINLIVE_ADMIN_LOCAL_2FA==='true';
  return (
   <main className="min-h-screen bg-[radial-gradient(circle_at_90%_0%,#d8f2eb,transparent_420px),linear-gradient(180deg,#eef7f7_0%,#f6fafb_100%)] text-[#0b2338]">
    {/* Top Dark Bar */}
@@ -144,7 +145,7 @@ export default function AdminLoginPage(){
         Masuk ke area administrator menggunakan akun Super Admin dan verifikasi <strong className="font-bold text-[#0b2338]">2FA Authenticator</strong>.
        </p>
 
-       <AdminLoginForm oidcConfigured={configured}/>
+       <AdminLoginForm oidcConfigured={configured} localEnabled={localEnabled}/>
 
        <div className="mt-5 flex items-start gap-3 rounded-xl border border-[#e1ecef] bg-[#f5f9fb] p-3.5 text-xs leading-relaxed text-[#526c7c]">
         <svg className="mt-0.5 h-4 w-4 shrink-0 text-[#0c7c6d]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>

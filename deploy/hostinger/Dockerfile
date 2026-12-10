@@ -5,7 +5,7 @@ ARG NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED=false
 ENV NEXT_TELEMETRY_DISABLED=1 \
     NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED=${NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED}
 COPY apps/trainlive/package*.json ./apps/trainlive/
-RUN npm install --prefix apps/trainlive --no-audit --no-fund
+RUN npm ci --prefix apps/trainlive --no-audit --no-fund
 COPY apps/trainlive/ ./apps/trainlive/
 RUN npm run typecheck --prefix apps/trainlive \
  && npm run build --prefix apps/trainlive \

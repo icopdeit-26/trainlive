@@ -7,7 +7,8 @@ import {BrandLogoMark} from '@/components/BrandLogo';
 type Summary={
  participants:number;pre_submitted:number;post_submitted:number;post_pass_75:number;
  post_pass_pct_of_enrolled:number;pre_mean:number|null;post_mean:number|null;paired_mean_gain:number|null;
- target_post_met:boolean;target_gain_met:boolean;target_definitions:string;attendance_note:string
+ target_post_met:boolean;target_gain_met:boolean;target_definitions:string;attendance_note:string;
+ outcome_profile?:'rbap'|'default';normalized_gain?:number|null;normalized_gain_count?:number;
 };
 type Participant={
  participant_id:string;display_name:string;unit:string;pre_score:number|null;
@@ -42,6 +43,7 @@ export default function ClassReport(){
  const [busy,setBusy]=useState(false),[error,setError]=useState('');
  const [loginMode,setLoginMode]=useState<'checking'|'sso_login'|'sso_ready'|'manual'|'blocked'>('checking');
  const [copied,setCopied]=useState(false);
+ const [maskPii,setMaskPii]=useState(false);
  const access=loginMode==='sso_ready'||(loginMode==='manual'&&Boolean(token));
  const authHeaders=():Record<string,string>=>loginMode==='manual'&&token
   ?{Authorization:'Bearer '+token}:{};
@@ -92,12 +94,12 @@ export default function ClassReport(){
  async function exportFile(format:'csv'|'xlsx'|'pdf'){
   setBusy(true);setError('');
   try{
-   const res=await fetch('/api/class/'+classId+'/export?format='+format,
+   const res=await fetch('/api/class/'+classId+'/export?format='+format+(maskPii?'&maskPii=true':''),
     {headers:authHeaders(),cache:'no-store'});
    if(!res.ok)throw Error('Ekspor ditolak: '+res.status);
    const blob=await res.blob(),link=document.createElement('a');
    const objectUrl=URL.createObjectURL(blob);
-   link.href=objectUrl;link.download='trainlive_'+classId+'_participants.'+format;
+   link.href=objectUrl;link.download='trainlive_'+classId+'_participants'+(maskPii?'_masked':'')+'.'+format;
    document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(objectUrl),2000);
   }catch(e){setError(e instanceof Error?e.message:'Ekspor gagal');}
   finally{setBusy(false);}
@@ -240,6 +242,7 @@ export default function ClassReport(){
 
       <div>
        <p className="rpt-action-label">Unduh hasil</p>
+       <label className="mb-2 flex cursor-pointer items-center gap-2 text-xs font-medium text-slate-600"><input type="checkbox" checked={maskPii} onChange={e=>setMaskPii(e.target.checked)} className="h-3.5 w-3.5 rounded border-slate-300"/><span>Samarkan PII (Nama &amp; Email — UU PDP)</span></label>
        <div className="grid grid-cols-3 gap-2">
         {(['csv','xlsx','pdf'] as const).map(format=>(
          <button key={format} type="button" disabled={busy||!data||!access} onClick={()=>void exportFile(format)} className="rpt-btn-outline">
@@ -312,7 +315,7 @@ export default function ClassReport(){
 
        <div className="mt-4 grid gap-3.5 md:grid-cols-2">
         <div className="rpt-outcome-tile">
-         <p className="text-[13px] font-extrabold text-[#143145]">≥ 80% peserta meraih nilai ≥ 75</p>
+         <p className="text-[13px] font-extrabold text-[#143145]">{summary?.outcome_profile==='rbap'?'Rata-rata post-test ≥ 75':'≥ 80% peserta meraih nilai ≥ 75'}</p>
          <span className={'rpt-outcome-pill '+(summary?.target_post_met?'is-met':'is-unmet')}>
           {summary?.target_post_met?(
            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -324,7 +327,7 @@ export default function ClassReport(){
         </div>
 
         <div className="rpt-outcome-tile">
-         <p className="text-[13px] font-extrabold text-[#143145]">Kenaikan rata-rata ≥ 20 poin</p>
+         <p className="text-[13px] font-extrabold text-[#143145]">{summary?.outcome_profile==='rbap'?'Normalized gain ≥ 0,4':'Kenaikan rata-rata ≥ 20 poin'}</p>
          <span className={'rpt-outcome-pill '+(summary?.target_gain_met?'is-met':'is-unmet')}>
           {summary?.target_gain_met?(
            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -336,6 +339,7 @@ export default function ClassReport(){
         </div>
        </div>
 
+       {summary?.outcome_profile==='rbap'&&<div className="mt-3 text-sm text-[#143145]"><strong>Normalized gain: {summary.normalized_gain==null?'N/A':summary.normalized_gain.toLocaleString('id-ID',{maximumFractionDigits:3})}</strong><p className="text-xs text-[#748998]">Pasangan nilai valid: {summary.normalized_gain_count??0}. Pre-test 100 dikecualikan karena penyebut nol.</p><p className="text-xs text-[#748998]">{summary.target_definitions}</p></div>}
        <p className="mt-4 text-[11.5px] leading-relaxed text-[#748998]">
         {summary?.pre_mean!==null&&summary?.post_mean!==null
          ?`Rata-rata Pre-Test: ${summary?.pre_mean} · Rata-rata Post-Test: ${summary?.post_mean} · Dihitung dari ${pairedCount.toLocaleString('id-ID')} peserta berpasangan.`

@@ -27,12 +27,11 @@ export async function GET(_req:Request,{params}:{params:Promise<{classId:string}
     const rows=(await db.query<Row>(
      'SELECT id,item_key,type,module_no,slide_ref,order_no,payload,hidden,state,timer_sec,opened_at,closed_at FROM trainlive.class_item WHERE class_id=$1 ORDER BY order_no',
      [classId])).rows;
-    const branding=(await db.query<{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string}>(
-     'SELECT client_name AS "clientName",training_title AS "trainingTitle",training_subtitle AS "trainingSubtitle",theme_preset AS "themePreset" FROM trainlive.class_session WHERE id=$1',
-     [classId])).rows[0];
-    const participant=session.kind==='participant'?(await db.query<{displayName:string;unit:string}>(
-     'SELECT display_name AS "displayName",unit FROM trainlive.participant WHERE id=$1 AND class_id=$2',
-     [session.participantId,classId])).rows[0]:undefined;
+    const context=(await db.query<{branding:{clientName:string;trainingTitle:string;trainingSubtitle:string;themePreset:string};participant:{displayName:string;unit:string}|null}>(
+     "SELECT jsonb_build_object('clientName',c.client_name,'trainingTitle',c.training_title,'trainingSubtitle',c.training_subtitle,'themePreset',c.theme_preset) AS branding, CASE WHEN p.id IS NOT NULL THEN jsonb_build_object('displayName',p.display_name,'unit',p.unit) END AS participant FROM trainlive.class_session c LEFT JOIN trainlive.participant p ON p.class_id=c.id AND p.id=$2::uuid WHERE c.id=$1",
+     [classId,session.kind==='participant'?session.participantId:null])).rows[0];
+    const branding=context?.branding;
+    const participant=context?.participant??undefined;
     return {rows,branding,participant};
    });
   return NextResponse.json({classId,branding,participant,items:rows.filter(r=>!r.hidden||session.kind==='staff').map(r=>({...r,payload:safePayload(r,session.kind==='staff')}))},

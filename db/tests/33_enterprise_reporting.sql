@@ -1,0 +1,31 @@
+BEGIN;
+DO $$
+DECLARE c uuid; org uuid; prog uuid; report_day date; foreign_org uuid; foreign_prog uuid; admin_id uuid; reader_id uuid; observer_id uuid; learner_id uuid; baseline jsonb; result jsonb;
+BEGIN
+ SELECT s.id,p.organization_id,p.id,(s.start_at AT TIME ZONE 'Asia/Jakarta')::date INTO c,org,prog,report_day FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.batch_no='A' LIMIT 1;
+ IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('m18-admin@example.invalid','Reporting admin',true) RETURNING id INTO admin_id;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m18-reader@example.invalid','Reporting reader') RETURNING id INTO reader_id;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m18-observer@example.invalid','Reporting observer') RETURNING id INTO observer_id;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,admin_id,'facilitator'),(c,reader_id,'observer'),(c,observer_id,'observer');
+ INSERT INTO trainlive.enterprise_tenant_staff_role(organization_id,staff_id,role_code,granted_by) VALUES(org,reader_id,'executive',admin_id);
+ INSERT INTO trainlive.organization(name,slug) VALUES('M18 Foreign','m18-foreign-ci') RETURNING id INTO foreign_org;
+ INSERT INTO trainlive.program(organization_id,code,title) VALUES(foreign_org,'M18-FOREIGN','Foreign report program') RETURNING id INTO foreign_prog;
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',reader_id::text,true);
+ baseline:=trainlive.enterprise_training_report(c,report_day,report_day,prog);
+ EXECUTE 'RESET ROLE';
+ INSERT INTO trainlive.participant(class_id,display_name,unit,consent_at) VALUES(c,'M18 synthetic learner','CI',now()) RETURNING id INTO learner_id;
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ result:=trainlive.enterprise_training_report(c,report_day,report_day,prog);
+ IF (result->'totals'->>'joined')::bigint IS DISTINCT FROM (baseline->'totals'->>'joined')::bigint+1 THEN RAISE EXCEPTION 'registrations incorrect'; END IF;
+ IF result::text LIKE '%M18 synthetic learner%' OR result::text LIKE '%Foreign report program%' OR jsonb_array_length(result->'portfolio')<>1 OR result->'portfolio'->0->>'program_id' IS DISTINCT FROM prog::text THEN RAISE EXCEPTION 'portfolio privacy or filter failed'; END IF;
+ BEGIN PERFORM trainlive.enterprise_training_report(c,report_day,report_day,foreign_prog); RAISE EXCEPTION 'foreign program accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_training_report(c,report_day,report_day+367,NULL); RAISE EXCEPTION 'invalid period accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM trainlive.enterprise_training_report(gen_random_uuid(),report_day,report_day,NULL); RAISE EXCEPTION 'foreign class accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',observer_id::text,true);
+ BEGIN PERFORM trainlive.enterprise_training_report(c,report_day,report_day,NULL); RAISE EXCEPTION 'observer allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id','',true),set_config('trainlive.participant_id',learner_id::text,true);
+ BEGIN PERFORM trainlive.enterprise_training_report(c,report_day,report_day,NULL); RAISE EXCEPTION 'participant allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;

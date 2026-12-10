@@ -1,0 +1,34 @@
+BEGIN;
+DO $$
+DECLARE c uuid; org uuid; a uuid; h uuid; e uuid; o uuid; u uuid; emp uuid;
+BEGIN
+ SELECT s.id,p.organization_id INTO c,org FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.batch_no='A' LIMIT 1;
+ IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('m05-admin@example.invalid','Admin',true) RETURNING id INTO a;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m05-hr@example.invalid','HR') RETURNING id INTO h;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m05-exec@example.invalid','Executive') RETURNING id INTO e;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m05-obs@example.invalid','Observer') RETURNING id INTO o;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,a,'facilitator'),(c,h,'observer'),(c,e,'observer'),(c,o,'observer');
+ INSERT INTO trainlive.enterprise_tenant_staff_role(organization_id,staff_id,role_code,granted_by) VALUES(org,h,'hrd',a),(org,e,'executive',a);
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',a::text,true);
+ u:=trainlive.save_organization_unit(c,NULL,NULL,'M05-UNIT','Test unit','division',true);
+ IF trainlive.has_enterprise_permission(c,'unknown.permission') THEN RAISE EXCEPTION 'unknown permission allowed'; END IF;
+ PERFORM set_config('trainlive.staff_id',h::text,true);
+ IF NOT trainlive.has_enterprise_permission(c,'employee.create') OR trainlive.has_enterprise_permission(c,'role.assign') OR trainlive.has_enterprise_permission(c,'organization.unit.create') THEN RAISE EXCEPTION 'HR matrix incorrect'; END IF;
+ emp:=trainlive.save_employee_profile(c,NULL,u,'M05-EMP','Test employee','','',true);
+ BEGIN PERFORM trainlive.save_organization_unit(c,NULL,NULL,'M05-BAD','Forbidden','division',true); RAISE EXCEPTION 'HR organization write allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ IF trainlive.has_enterprise_permission(gen_random_uuid(),'employee.read') THEN RAISE EXCEPTION 'cross class permitted'; END IF;
+ PERFORM set_config('trainlive.staff_id',e::text,true);
+ IF NOT trainlive.has_enterprise_permission(c,'dashboard.read') THEN RAISE EXCEPTION 'executive grant missing'; END IF;
+ BEGIN PERFORM trainlive.employee_directory(c); RAISE EXCEPTION 'executive PII allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',o::text,true);
+ IF trainlive.has_enterprise_permission(c,'employee.read') THEN RAISE EXCEPTION 'observer permitted'; END IF;
+ BEGIN PERFORM count(*) FROM trainlive.enterprise_role_permission; RAISE EXCEPTION 'direct matrix read allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ EXECUTE 'RESET ROLE';
+ DELETE FROM trainlive.enterprise_tenant_staff_role WHERE organization_id=org AND staff_id=h AND role_code='hrd';
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.staff_id',h::text,true);
+ BEGIN PERFORM trainlive.employee_directory(c); RAISE EXCEPTION 'revoked access persisted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;

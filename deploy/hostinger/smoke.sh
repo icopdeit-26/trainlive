@@ -36,6 +36,10 @@ grep -qi '^x-content-type-options:[[:space:]]*nosniff' "$tmp/headers" ||
  { echo "NO-GO: X-Content-Type-Options nosniff missing" >&2; exit 1; }
 grep -qi '^x-frame-options:[[:space:]]*DENY' "$tmp/headers" ||
  { echo "NO-GO: clickjacking protection missing" >&2; exit 1; }
+grep -qi '^cross-origin-opener-policy:' "$tmp/headers" ||
+ { echo "NO-GO: Cross-Origin-Opener-Policy missing" >&2; exit 1; }
+grep -qi '^cross-origin-resource-policy:[[:space:]]*same-origin' "$tmp/headers" ||
+ { echo "NO-GO: Cross-Origin-Resource-Policy same-origin missing" >&2; exit 1; }
 
 # Standalone Super Admin login route must render cleanly.
 admin_code="$(curl --silent --show-error --max-time 20 --output "$tmp/admin" \
@@ -44,6 +48,22 @@ admin_code="$(curl --silent --show-error --max-time 20 --output "$tmp/admin" \
 [[ "$admin_code" == 200 ]] || { echo "NO-GO: /admin/login HTTP $admin_code" >&2; exit 1; }
 grep -q 'Login Administrator' "$tmp/admin" ||
  { echo "NO-GO: /admin/login did not render expected TrainLive administrator page" >&2; exit 1; }
+
+# Public certificate status lookup page must render without PII leakage.
+verify_code="$(curl --silent --show-error --max-time 20 --output "$tmp/verify" \
+ --write-out '%{http_code}' "$base/verify-certificate")" ||
+ { echo "NO-GO: /verify-certificate unreachable" >&2; exit 1; }
+[[ "$verify_code" == 200 ]] || { echo "NO-GO: /verify-certificate HTTP $verify_code" >&2; exit 1; }
+grep -q 'Verifikasi Sertifikat' "$tmp/verify" ||
+ { echo "NO-GO: /verify-certificate did not render expected TrainLive page" >&2; exit 1; }
+
+# Verify default-OFF LMS gate unless explicitly enabled.
+lms_enabled="$(sed -n 's/^NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+if [[ "$lms_enabled" != "true" ]]; then
+ lms_code="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$base/lms")" ||
+  { echo "NO-GO: /lms check failed" >&2; exit 1; }
+ [[ "$lms_code" == 404 ]] || { echo "NO-GO: LMS route expected 404 when disabled, got HTTP $lms_code" >&2; exit 1; }
+fi
 
 # Deep runtime health (DB role, RLS, migrations, seed and IdP configuration).
 code="$(curl --silent --show-error --max-time 20 --output "$tmp/health" \

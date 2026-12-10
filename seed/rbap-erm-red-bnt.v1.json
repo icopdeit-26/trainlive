@@ -1,0 +1,863 @@
+{
+  "program": {
+    "code": "RBAP-ERM-RED-BNT",
+    "title": "Integrated RBAP, ERM & Risk Event Database",
+    "organization": "BNT — Synthetic Training Sandbox",
+    "timezone": "Asia/Jakarta",
+    "default_capacity": 30,
+    "points": {
+      "quiz_correct": 10,
+      "chat_read_aloud": 5,
+      "worksheet_complete": 20
+    }
+  },
+  "release": {
+    "version_no": 1,
+    "deck_slides": 169,
+    "source": "Training Blueprint 9 Dec 2026 section 9; additional quiz, debrief and evaluation are adaptations."
+  },
+  "modules": [
+    {
+      "no": 1,
+      "title": "Lanskap tata kelola & regulasi RBAP",
+      "day": 1,
+      "start": "08:30",
+      "end": "10:00"
+    },
+    {
+      "no": 2,
+      "title": "GIAS dalam RBAP",
+      "day": 1,
+      "start": "10:15",
+      "end": "12:00"
+    },
+    {
+      "no": 3,
+      "title": "IA Strategy & integrasi ERM",
+      "day": 1,
+      "start": "13:00",
+      "end": "14:45"
+    },
+    {
+      "no": 4,
+      "title": "Audit Universe",
+      "day": 2,
+      "start": "08:00",
+      "end": "10:00"
+    },
+    {
+      "no": 5,
+      "title": "Risk Event Database",
+      "day": 2,
+      "start": "10:15",
+      "end": "12:00"
+    },
+    {
+      "no": 6,
+      "title": "Risk scoring & emerging risk",
+      "day": 2,
+      "start": "13:00",
+      "end": "14:45"
+    },
+    {
+      "no": 7,
+      "title": "Kapasitas SDM, anggaran & keahlian",
+      "day": 3,
+      "start": "08:00",
+      "end": "10:00"
+    },
+    {
+      "no": 8,
+      "title": "Dynamic RBAP & re-forecasting",
+      "day": 3,
+      "start": "10:15",
+      "end": "12:00"
+    },
+    {
+      "no": 9,
+      "title": "Executive governance reporting",
+      "day": 3,
+      "start": "13:00",
+      "end": "14:45"
+    }
+  ],
+  "items": [
+    {
+      "key": "PRE",
+      "type": "test",
+      "tag": "focus",
+      "module": 0,
+      "slide": 7,
+      "title": "Pre-test RBAP–ERM–RED",
+      "timer_sec": 900,
+      "questions": [
+        {
+          "q": "Siapa pemilik risiko dan kontrol?",
+          "options": [
+            "SKAI",
+            "Lini pertama",
+            "ORM",
+            "Komite Audit"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "SKAI mengoperasikan RED. Masalahnya?",
+          "options": [
+            "Tidak ada",
+            "Mengaudit pekerjaan sendiri",
+            "Biaya",
+            "Kapasitas"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Jumlah domain dan prinsip GIAS:",
+          "options": [
+            "4 & 12",
+            "5 & 15",
+            "6 & 20",
+            "5 & 10"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Rencana audit harus:",
+          "options": [
+            "Sama tiap tahun",
+            "Berbasis risiko & diperbarui saat perubahan signifikan",
+            "Ditentukan auditee",
+            "Hanya mandatory"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Reliance atas lini 2 sah bila:",
+          "options": [
+            "Selalu",
+            "Kompetensi, objektivitas & metodologi dinilai",
+            "Disetujui auditee",
+            "Tidak pernah"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Cybersecurity TR efektif:",
+          "options": [
+            "9-Jan-2025",
+            "5-Feb-2026",
+            "15-Sep-2026",
+            "Belum"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Toleransi berbeda dengan appetite karena:",
+          "options": [
+            "Sama saja",
+            "Batas penyimpangan yang masih diterima di atas appetite",
+            "Lebih rendah",
+            "Hanya kualitatif"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Near-miss masuk LED?",
+          "options": [
+            "Ya",
+            "Tidak",
+            "Bila > Rp50 jt",
+            "Bila fraud"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Gross 400, recovery 150 → net?",
+          "options": [
+            "550",
+            "250",
+            "400",
+            "150"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Kerugian fraud kredit dicatat:",
+          "options": [
+            "Di kredit & operasional",
+            "Sekali di primary risk, secondary sebagai flag",
+            "Dibagi dua",
+            "Tidak dicatat"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Skimming ATM masuk:",
+          "options": [
+            "ET1",
+            "ET2",
+            "ET6",
+            "ET7"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Jumlah kejadian naik, loss turun. Kesimpulan terbaik?",
+          "options": [
+            "Risiko naik",
+            "Cek normalisasi volume, budaya pelaporan & kualitas data",
+            "Abaikan",
+            "Audit semua unit"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "IRI rata-rata tertimbang 3,4 → skala 0–100?",
+          "options": [
+            "60",
+            "68",
+            "85",
+            "34"
+          ],
+          "correct": "A"
+        },
+        {
+          "q": "IRI 70, CEF 0,4 → RRI?",
+          "options": [
+            "28",
+            "42",
+            "70",
+            "30"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "RRI = IRI × (1 − CEF) adalah:",
+          "options": [
+            "Wajib OJK",
+            "Wajib GIAS",
+            "Model indeks internal yang harus dikalibrasi",
+            "Standar Basel"
+          ],
+          "correct": "C"
+        },
+        {
+          "q": "AU mandatory skor 20 menjadi:",
+          "options": [
+            "Low",
+            "Minimal Medium-High",
+            "Dihapus",
+            "Tetap"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "10 auditor × 240 hari × 7,5 jam, non-audit 4.000 jam → net?",
+          "options": [
+            "18.000",
+            "14.000",
+            "22.000",
+            "12.000"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Kebutuhan > kapasitas. Langkah benar?",
+          "options": [
+            "Diam-diam kurangi scope",
+            "Komunikasikan gap & opsi ke Komite Audit",
+            "Hapus AU Low dari universe",
+            "Lembur"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Pemicu re-forecast yang sah:",
+          "options": [
+            "Permintaan auditee menghindari audit",
+            "Insiden siber material",
+            "Libur panjang",
+            "Preferensi auditor"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Gate R2 RED lolos bila:",
+          "options": [
+            "Ada duplikat Event ID",
+            "Mandatory field tervalidasi & rekonsiliasi pilot selesai",
+            "UAT belum",
+            "Sponsor setuju lisan"
+          ],
+          "correct": "B"
+        }
+      ]
+    },
+    {
+      "key": "BNT-Q1",
+      "module": 1,
+      "type": "single_choice",
+      "tag": "quiz",
+      "title": "Lanskap tata kelola & regulasi RBAP",
+      "prompt": "Siapa pemilik risiko dan kontrol?",
+      "options": [
+        "SKAI",
+        "Lini pertama",
+        "Komite Audit",
+        "KAP"
+      ],
+      "correct": "B",
+      "explanation": "Lini pertama memiliki risiko dan kontrol.",
+      "timer_sec": 90
+    },
+    {
+      "key": "BNT-Q2",
+      "module": 2,
+      "type": "single_choice",
+      "tag": "quiz",
+      "title": "GIAS dalam RBAP",
+      "prompt": "CAE menemukan perubahan profil risiko material. Apa tindakan yang tepat?",
+      "options": [
+        "Tunggu tahun depan",
+        "Sesuaikan rencana dan komunikasikan ke Board",
+        "Abaikan",
+        "Serahkan ke auditee"
+      ],
+      "correct": "B",
+      "explanation": "Rencana audit harus dinamis dan berbasis risiko.",
+      "timer_sec": 90
+    },
+    {
+      "key": "BNT-Q3",
+      "module": 3,
+      "type": "single_choice",
+      "tag": "quiz",
+      "title": "IA Strategy & integrasi ERM",
+      "prompt": "Bagaimana SKAI menggunakan output RCSA?",
+      "options": [
+        "Mengoperasikan RCSA",
+        "Gunakan rating tervalidasi dan lakukan challenge",
+        "Abaikan RCSA",
+        "Anggap rating final"
+      ],
+      "correct": "B",
+      "explanation": "Jaga independensi SKAI.",
+      "timer_sec": 90
+    },
+    {
+      "key": "BNT-W1",
+      "module": 3,
+      "type": "open_text",
+      "tag": "chat",
+      "title": "Workshop 1 — debrief",
+      "prompt": "Sampaikan assurance gap dan evidence untuk meningkatkan reliance. Gunakan sheet 05, 26, 27.",
+      "timer_sec": 120
+    },
+    {
+      "key": "BNT-Q4",
+      "module": 4,
+      "type": "single_choice",
+      "tag": "quiz",
+      "title": "Audit Universe",
+      "prompt": "Apa penghubung audit universe dengan RED?",
+      "options": [
+        "Event ID → Risk ID → Process ID → AU ID",
+        "Nama peserta",
+        "Skor pre-test",
+        "Nomor slide"
+      ],
+      "correct": "A",
+      "explanation": "Gunakan relasi master data.",
+      "timer_sec": 90
+    },
+    {
+      "key": "BNT-Q5",
+      "module": 5,
+      "type": "single_choice",
+      "tag": "quiz",
+      "title": "Risk Event Database",
+      "prompt": "Gross loss Rp400 juta dan recovery Rp150 juta. Net loss?",
+      "options": [
+        "550 juta",
+        "250 juta",
+        "400 juta",
+        "150 juta"
+      ],
+      "correct": "B",
+      "explanation": "Net loss = gross loss − recovery.",
+      "timer_sec": 90
+    },
+    {
+      "key": "BNT-Q6",
+      "module": 6,
+      "type": "single_choice",
+      "tag": "quiz",
+      "title": "Risk scoring & emerging risk",
+      "prompt": "IRI 70 dan CEF 0,4 menghasilkan RRI:",
+      "options": [
+        "28",
+        "42",
+        "70",
+        "30"
+      ],
+      "correct": "B",
+      "explanation": "RRI = IRI × (1 − CEF); model internal usulan.",
+      "timer_sec": 90
+    },
+    {
+      "key": "BNT-W2",
+      "module": 6,
+      "type": "open_text",
+      "tag": "chat",
+      "title": "Workshop 2 — debrief",
+      "prompt": "Jelaskan investigasi selisih GL, bukti rekonsiliasi dan perubahan prioritas audit.",
+      "timer_sec": 120
+    },
+    {
+      "key": "BNT-Q7",
+      "module": 7,
+      "type": "single_choice",
+      "tag": "quiz",
+      "title": "Kapasitas SDM, anggaran & keahlian",
+      "prompt": "Kebutuhan 18.200 jam, kapasitas 15.086 jam. Berapa gap?",
+      "options": [
+        "3.114 jam",
+        "2.114 jam",
+        "4.114 jam",
+        "Tidak ada"
+      ],
+      "correct": "A",
+      "explanation": "Komunikasikan uncovered risk.",
+      "timer_sec": 90
+    },
+    {
+      "key": "BNT-Q8",
+      "module": 8,
+      "type": "single_choice",
+      "tag": "quiz",
+      "title": "Dynamic RBAP & re-forecasting",
+      "prompt": "Pemicu dynamic RBAP?",
+      "options": [
+        "Preferensi auditor",
+        "Insiden siber material",
+        "Libur panjang",
+        "Permintaan auditee menghindari audit"
+      ],
+      "correct": "B",
+      "explanation": "Risk trigger material memerlukan review.",
+      "timer_sec": 90
+    },
+    {
+      "key": "BNT-Q9",
+      "module": 9,
+      "type": "single_choice",
+      "tag": "quiz",
+      "title": "Executive governance reporting",
+      "prompt": "Bagaimana menyampaikan uncovered risk?",
+      "options": [
+        "Sembunyikan",
+        "Laporkan gap dan opsi keputusan",
+        "Hapus dari universe",
+        "Tidak perlu"
+      ],
+      "correct": "B",
+      "explanation": "Sajikan risiko dan opsi keputusan.",
+      "timer_sec": 90
+    },
+    {
+      "key": "BNT-W3",
+      "module": 9,
+      "type": "open_text",
+      "tag": "chat",
+      "title": "Workshop 3 — debrief",
+      "prompt": "Ringkas RBAP 2027, uncovered risk dan opsi resource gap. Cantumkan referensi sheet.",
+      "timer_sec": 120
+    },
+    {
+      "key": "POST",
+      "type": "test",
+      "tag": "focus",
+      "module": 9,
+      "title": "Post-test RBAP–ERM–RED",
+      "timer_sec": 900,
+      "questions": [
+        {
+          "q": "Siapa merancang & memantau kerangka MR?",
+          "options": [
+            "Lini pertama",
+            "SKAI",
+            "Lini kedua",
+            "KAP"
+          ],
+          "correct": "C"
+        },
+        {
+          "q": "SKAI menyetujui limit kredit. Masalahnya?",
+          "options": [
+            "Peran operasional merusak objektivitas",
+            "Tidak ada",
+            "Hanya bila limit besar",
+            "Tergantung OJK"
+          ],
+          "correct": "A"
+        },
+        {
+          "q": "Prinsip Plans Strategically ada di domain:",
+          "options": [
+            "II",
+            "III",
+            "IV",
+            "V"
+          ],
+          "correct": "C"
+        },
+        {
+          "q": "Bila profil risiko berubah material, CAE:",
+          "options": [
+            "Menunggu tahun depan",
+            "Menyesuaikan rencana & mengomunikasikan ke Board",
+            "Mengabaikan",
+            "Menyerahkan ke CRO"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Skor reliance 3,6 (skala 1–5, ambang Full 4) berarti:",
+          "options": [
+            "Full",
+            "Partial",
+            "None",
+            "Wajib audit ulang semua"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Third-Party TR efektif:",
+          "options": [
+            "5-Feb-2026",
+            "15-Sep-2026",
+            "15-Des-2026",
+            "2027"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Aktual melebihi limit =",
+          "options": [
+            "Amber",
+            "Green",
+            "Breach",
+            "Appetite"
+          ],
+          "correct": "C"
+        },
+        {
+          "q": "Kejadian gross 0 berdampak reputasi =",
+          "options": [
+            "Loss event",
+            "Near-miss",
+            "Non-loss event",
+            "Bukan kejadian"
+          ],
+          "correct": "C"
+        },
+        {
+          "q": "Gross 900, dua recovery 200 & 100 → net?",
+          "options": [
+            "600",
+            "700",
+            "900",
+            "300"
+          ],
+          "correct": "A"
+        },
+        {
+          "q": "Recovery diinput di:",
+          "options": [
+            "RED & Recovery register",
+            "Hanya Recovery register, RED menarik otomatis",
+            "GL saja",
+            "Bebas"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Salah input nominal transfer:",
+          "options": [
+            "ET4",
+            "ET6",
+            "ET7",
+            "ET1"
+          ],
+          "correct": "C"
+        },
+        {
+          "q": "Events per 10.000 transaksi dipakai untuk:",
+          "options": [
+            "Normalisasi volume",
+            "Menghitung recovery",
+            "Menentukan severity",
+            "Mengganti KRI"
+          ],
+          "correct": "A"
+        },
+        {
+          "q": "IRI 2,6 → skala 0–100?",
+          "options": [
+            "26",
+            "40",
+            "52",
+            "65"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "IRI 80, CEF 0,25 → RRI?",
+          "options": [
+            "60",
+            "20",
+            "55",
+            "80"
+          ],
+          "correct": "A"
+        },
+        {
+          "q": "Bobot scoring ditetapkan oleh:",
+          "options": [
+            "OJK",
+            "Metodologi internal yang didokumentasi & diuji",
+            "Auditee",
+            "KAP"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "AU dengan kejadian severity 4 dalam 12 bulan:",
+          "options": [
+            "High",
+            "Low",
+            "Tidak berubah",
+            "Ditunda"
+          ],
+          "correct": "A"
+        },
+        {
+          "q": "Net 15.000, buffer 10% → planned capacity?",
+          "options": [
+            "15.000",
+            "13.500",
+            "12.150",
+            "16.500"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Uncovered risk wajib:",
+          "options": [
+            "Disembunyikan",
+            "Dilaporkan beserta keputusan penerimaan risiko",
+            "Dipindah ke tahun lalu",
+            "Diserahkan ke OJK"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "CR yang menunda AU High disetujui oleh:",
+          "options": [
+            "Auditor",
+            "Komite Audit/Dekom",
+            "Auditee",
+            "Tidak perlu"
+          ],
+          "correct": "B"
+        },
+        {
+          "q": "Target maturity ≥ 90% tidak sah bila:",
+          "options": [
+            "Ada critical compliance gap terbuka",
+            "Evidence lengkap",
+            "Bobot 100%",
+            "Skor naik"
+          ],
+          "correct": "A"
+        }
+      ]
+    },
+    {
+      "key": "EVAL",
+      "type": "survey",
+      "tag": "survey",
+      "module": 9,
+      "title": "Evaluasi pelatihan (usulan)",
+      "timer_sec": 300,
+      "questions": [
+        {
+          "q": "Relevansi materi",
+          "scale": 5
+        },
+        {
+          "q": "Kejelasan fasilitator",
+          "scale": 5
+        },
+        {
+          "q": "Kegunaan workbook",
+          "scale": 5
+        },
+        {
+          "q": "Kesiapan menerapkan materi",
+          "scale": 5
+        },
+        {
+          "q": "Saran perbaikan",
+          "type": "open_text"
+        }
+      ]
+    }
+  ],
+  "worksheets": [
+    {
+      "key": "RBAP-W1",
+      "module": 3,
+      "title": "Workshop 1 — Strategi & assurance mapping",
+      "disclaimer": "Gunakan hanya data sintetis BNT. Jangan masukkan data nasabah atau informasi rahasia bank.",
+      "fields": [
+        {
+          "id": "strategy",
+          "label": "Strategi, RAS, limit dan risk/control ID",
+          "hint": "05–07, 10–11",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "coverage",
+          "label": "Coverage 3 lini dan assurance gap",
+          "hint": "26",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "reliance",
+          "label": "Reliance dan evidence",
+          "hint": "27",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "priority",
+          "label": "Prioritas pengawasan 3 tahun",
+          "hint": "04",
+          "type": "textarea",
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "RBAP-W2",
+      "module": 6,
+      "title": "Workshop 2 — RED analytics & audit scoring",
+      "disclaimer": "Gunakan hanya data sintetis BNT. Jangan masukkan data nasabah atau informasi rahasia bank.",
+      "fields": [
+        {
+          "id": "classification",
+          "label": "Klasifikasi 10 kejadian, primary/secondary risk, Basel ET",
+          "hint": "15",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "reconciliation",
+          "label": "Gross, recovery, net untuk 5 kejadian; investigasi 13 selisih GL",
+          "hint": "16, 21",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "rca",
+          "label": "5-Whys 3 kejadian terbesar dan kontrol gagal",
+          "hint": "20, 11",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "scoring",
+          "label": "Challenge RCSA, IRI, CE, residual dan ranking 3 AU",
+          "hint": "12, 30–33",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "override",
+          "label": "Simulasi AU015, gross Rp1.500 juta dan dampak rencana",
+          "hint": "33, 37",
+          "type": "textarea",
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "RBAP-W3",
+      "module": 9,
+      "title": "Workshop 3 — Finalisasi RBAP & Komite Audit",
+      "disclaimer": "Gunakan hanya data sintetis BNT. Jangan masukkan data nasabah atau informasi rahasia bank.",
+      "fields": [
+        {
+          "id": "annual",
+          "label": "Rencana 2027 dan jadwal kuartal",
+          "hint": "37",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "capacity",
+          "label": "SDM, anggaran, gap dan uncovered risk",
+          "hint": "34–36",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "changes",
+          "label": "Dua change request: fraud dan insiden siber",
+          "hint": "38",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "summary",
+          "label": "Executive summary dan keputusan Komite Audit",
+          "hint": "40",
+          "type": "textarea",
+          "required": true
+        }
+      ]
+    },
+    {
+      "key": "RBAP-AP",
+      "module": 9,
+      "title": "Individual action plan 30–60–90 hari",
+      "disclaimer": "Gunakan hanya data sintetis BNT. Jangan masukkan data nasabah atau informasi rahasia bank.",
+      "fields": [
+        {
+          "id": "d30",
+          "label": "Hari 30: aksi, PIC, evidence",
+          "hint": "Release 0–1",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "d60",
+          "label": "Hari 60: aksi, PIC, evidence",
+          "hint": "Release 2",
+          "type": "textarea",
+          "required": true
+        },
+        {
+          "id": "d90",
+          "label": "Hari 90: aksi, PIC, evidence",
+          "hint": "Milestone lanjutan",
+          "type": "textarea",
+          "required": true
+        }
+      ]
+    }
+  ]
+}

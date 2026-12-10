@@ -1,5 +1,7 @@
 import { Pool, type PoolClient } from 'pg';
 import { runtimePoolConfig } from './db-config';
+import {recordTransaction,recordPoolWait} from './operations-telemetry';
+import {performance} from 'node:perf_hooks';
 
 type Claims = { classId:string; participantId?:string; staffId?:string };
 const globalForPg = globalThis as unknown as { trainlivePg?:Pool };
@@ -12,8 +14,14 @@ function getPool() {
  return globalForPg.trainlivePg = pool;
 }
 export async function transaction<T>(claims:Claims|null, fn:(c:PoolClient)=>Promise<T>):Promise<T> {
- const client=await getPool().connect();
+ const started=performance.now();
+ let client:PoolClient|undefined;
+ let failed=true;
+ let discard=false;
  try {
+  const poolStart=performance.now();
+  try {client=await getPool().connect();recordPoolWait(performance.now()-poolStart,false);}
+  catch(err){recordPoolWait(performance.now()-poolStart,true);throw err;}
   await client.query('BEGIN');
   await client.query('SET LOCAL ROLE trainlive_app');
   if (claims) {
@@ -25,9 +33,10 @@ export async function transaction<T>(claims:Claims|null, fn:(c:PoolClient)=>Prom
   }
   const result=await fn(client);
   await client.query('COMMIT');
+  failed=false;
   return result;
  } catch(err) {
-  await client.query('ROLLBACK').catch(()=>{});
+  if(client){try{await client.query('ROLLBACK');}catch{discard=true;}}
   throw err;
- } finally {client.release();}
+ } finally {client?.release(discard);recordTransaction(performance.now()-started,failed);}
 }

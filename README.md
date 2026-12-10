@@ -1,6 +1,6 @@
 # TrainLive — Hostinger self-hosted
 
-Canonical repository: https://github.com/serayamg/trainlive (main).
+Canonical repository: https://github.com/icopdeit-26/trainlive (main).
 Production target: https://trainlive.rtiinstitute.id (Hostinger KVM VPS only; live status must be verified).
 
 Use [Hostinger deployment runbook](deploy/hostinger/README.md) for Docker Compose, private PostgreSQL 16, Caddy HTTPS, local administrator password + TOTP 2FA, migrations, backups and release checks. No external database or identity provider is required for standalone administrator authentication. External OIDC remains optional for staff workflows that require it.
@@ -21,7 +21,7 @@ Use [Hostinger deployment runbook](deploy/hostinger/README.md) for Docker Compos
 - tools/trainlive/test-multiclass-sim.mjs, test-ui-multiclass.mjs — 3 parallel classes × 30+ participants: full-session API simulation with score reconciliation, and browser UAT of every participant/facilitator button and menu
 - db/migrations/014_latest_content_and_capacity.sql — newest published content for new classes; 40-seat classes; join throttle 80 per IP per class / 10 min
 - tools/trainlive — idempotent content seeder, class factory and seed validation
-- apps/trainlive — patched Next.js 15.5.28 / React 19 mobile UI, facilitator staging console, individual worksheets, reports and class-scoped CSV/XLSX/PDF exports
+- apps/trainlive — patched Next.js 15.5.29 / React 19 mobile UI, facilitator staging console, individual worksheets, reports and class-scoped CSV/XLSX/PDF exports
 - .github/workflows/trainlive-ci.yml — real Postgres CI tests, build and REST cross-class smoke test
 - docs/DECISIONS.md — decisions, limitations and security boundaries
 
@@ -86,3 +86,10 @@ See AGENTS.md for how ChatGPT-driven changes are committed to GitHub and verifie
 ## Production release gates
 
 Run CI, Hostinger preflight, guarded bootstrap (new DB only) or upgrade (existing DB), public health, administrator TOTP, participant UAT, class isolation and backup/restore. WebSocket and 600-user capacity remain unverified. Do not open participant registration before acceptance.
+
+## Enterprise governance, architecture and testing deliverables
+
+- [Master Backlog Register](docs/audit/MASTER-BACKLOG-REGISTER.md)
+- [Enterprise Architecture, ERD, RBAC, OWASP Security & UU PDP Privacy Matrix](docs/architecture/ENTERPRISE-ARCHITECTURE.md)
+- [Master UAT Matrix (470 Scenarios)](docs/testing/MASTER-UAT-MATRIX.md)
+- [Enterprise Release Gate](docs/ENTERPRISE-RELEASE-GATE.md)

@@ -1,0 +1,34 @@
+BEGIN;
+DO $$
+DECLARE c uuid; org uuid; prog uuid; foreign_org uuid; foreign_prog uuid; admin_id uuid; reader_id uuid; observer_id uuid; course_id uuid; foreign_course uuid; mod_id uuid; lesson_id uuid; learner_id uuid; enrollment_id uuid; employee_id uuid; result jsonb;
+BEGIN
+ SELECT s.id,p.organization_id,p.id INTO c,org,prog FROM trainlive.class_session s JOIN trainlive.program p ON p.id=s.program_id WHERE s.batch_no='A' LIMIT 1;
+ IF c IS NULL THEN RAISE EXCEPTION 'fixture missing'; END IF;
+ INSERT INTO trainlive.staff_user(email,display_name,is_super_admin) VALUES('m09-admin@example.invalid','LMS admin',true) RETURNING id INTO admin_id;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m09-reader@example.invalid','LMS reader') RETURNING id INTO reader_id;
+ INSERT INTO trainlive.staff_user(email,display_name) VALUES('m09-observer@example.invalid','LMS observer') RETURNING id INTO observer_id;
+ INSERT INTO trainlive.class_staff(class_id,user_id,role) VALUES(c,admin_id,'facilitator'),(c,reader_id,'observer'),(c,observer_id,'observer');
+ INSERT INTO trainlive.enterprise_tenant_staff_role(organization_id,staff_id,role_code,granted_by) VALUES(org,reader_id,'executive',admin_id);
+ INSERT INTO trainlive.organization(name,slug) VALUES('M09 Foreign','m09-foreign-ci') RETURNING id INTO foreign_org;
+ INSERT INTO trainlive.program(organization_id,code,title) VALUES(foreign_org,'M09-FOREIGN','Foreign program') RETURNING id INTO foreign_prog;
+ INSERT INTO trainlive.lms_course(organization_id,program_id,code,title,created_by) VALUES(foreign_org,foreign_prog,'M09-FOREIGN','Foreign course',admin_id) RETURNING id INTO foreign_course;
+ INSERT INTO trainlive.lms_course(organization_id,program_id,code,title,created_by,status) VALUES(org,prog,'M09-LOCAL','Local course',admin_id,'published') RETURNING id INTO course_id;
+ INSERT INTO trainlive.lms_module(organization_id,course_id,module_key,title,position) VALUES(org,course_id,'M09','Module one',1) RETURNING id INTO mod_id;
+ INSERT INTO trainlive.lms_lesson(organization_id,course_id,module_id,lesson_key,title,content_type,body,position) VALUES(org,course_id,mod_id,'L01','Lesson one','text','Test lesson',1) RETURNING id INTO lesson_id;
+ INSERT INTO trainlive.participant(class_id,display_name,unit,consent_at) VALUES(c,'Synthetic learner','Test',now()) RETURNING id INTO learner_id;
+ INSERT INTO trainlive.lms_enrollment(organization_id,course_id,class_id,participant_id) VALUES(org,course_id,c,learner_id) RETURNING id INTO enrollment_id;
+ INSERT INTO trainlive.lms_lesson_progress(organization_id,course_id,enrollment_id,lesson_id) VALUES(org,course_id,enrollment_id,lesson_id);
+ INSERT INTO trainlive.employee_profile(organization_id,employee_code,display_name) VALUES(org,'M09-EMP','Synthetic employee') RETURNING id INTO employee_id;
+ INSERT INTO trainlive.training_need(organization_id,employee_id,program_id,competency,plan_year,current_level,target_level,importance,status) VALUES(org,employee_id,prog,'M09 Competency',2027,1,5,5,'planned');
+ EXECUTE 'SET LOCAL ROLE trainlive_app';
+ PERFORM set_config('trainlive.class_id',c::text,true),set_config('trainlive.staff_id',reader_id::text,true);
+ result:=trainlive.enterprise_learning_overview(c);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(result->'courses') x WHERE x->>'id'=course_id::text AND x->>'enrollments'='1' AND x->>'completed'='1' AND (x->>'planned_needs')::integer>=1) THEN RAISE EXCEPTION 'learning metrics incorrect'; END IF;
+ IF EXISTS(SELECT 1 FROM jsonb_array_elements(result->'courses') x WHERE x->>'id'=foreign_course::text OR x ? 'participantId' OR x ? 'employeeId') THEN RAISE EXCEPTION 'foreign course or identity disclosed'; END IF;
+ BEGIN PERFORM trainlive.enterprise_learning_overview(gen_random_uuid()); RAISE EXCEPTION 'foreign class accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM trainlive.lms_admin_catalog(c); RAISE EXCEPTION 'overview reader gained authoring'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('trainlive.staff_id',observer_id::text,true);
+ BEGIN PERFORM trainlive.enterprise_learning_overview(c); RAISE EXCEPTION 'observer allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM count(*) FROM trainlive.lms_enrollment; RAISE EXCEPTION 'direct enrollment access allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;

@@ -1,7 +1,7 @@
 # AGENTS.md — TrainLive
 
 ## Source of truth
-- Repository: `serayamg/trainlive`
+- Repository: `icopdeit-26/trainlive`
 - Default integration branch: `main`
 - All substantive TrainLive project file changes requested in ChatGPT must be reflected in this repository, not left only in chat, whenever the connected GitHub tools support the required file operations.
 
@@ -26,7 +26,7 @@
 
 ## Production deployment target — Hostinger only
 - Production URL: https://trainlive.rtiinstitute.id/
-- Git source: `serayamg/trainlive`, branch `main`.
+- Git source: `icopdeit-26/trainlive`, branch `main`.
 - Deploy on Hostinger KVM VPS using `deploy/hostinger/compose.yaml`, PostgreSQL 16, Caddy and local administrator TOTP 2FA. External OIDC is optional, not required.
 - First installation uses bootstrap.sh; existing databases use upgrade.sh after backup. Never wipe persistent volumes.
 - Verify GitHub CI, public HTTPS, `/api/health` ready:true, administrator MFA and class isolation before opening participant access. Do not claim live deployment without VPS evidence.
