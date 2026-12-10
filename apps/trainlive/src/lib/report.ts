@@ -46,9 +46,11 @@ export async function classReport(staff:Staff) {
   const passPost=completedPost.filter(p=>(p.post_score||0)>=75).length;
   const passRate=joined?Math.round(1000*passPost/joined)/10:0;
   const pairedGain=mean(paired.map(p=>(p.post_score||0)-(p.pre_score||0)));
-  const program=(await db.query<{code:string}>(
-   'SELECT p.code FROM trainlive.class_session c JOIN trainlive.program p ON p.id=c.program_id WHERE c.id=$1',[staff.classId])).rows[0];
-  const isRbap=program?.code==='RBAP-ERM-RED-BNT';
+  // Program master tables are intentionally inaccessible to the runtime role.
+  // Detect the RBAP v1 profile from immutable, class-scoped snapshot keys.
+  const profile=(await db.query<{rbap:boolean}>(
+   "SELECT EXISTS(SELECT 1 FROM trainlive.class_item WHERE class_id=$1 AND item_key='BNT-Q1') AND EXISTS(SELECT 1 FROM trainlive.class_worksheet WHERE class_id=$1 AND ws_key='RBAP-W1') AS rbap",[staff.classId])).rows[0];
+  const isRbap=profile?.rbap===true;
   // Use the mean of individual normalized gains for paired respondents.
   // Perfect pre-test scores have a zero denominator and are excluded.
   const eligibleGain=paired.filter(p=>p.pre_score!<100);
