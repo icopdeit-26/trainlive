@@ -742,6 +742,10 @@ jobs:
           trap 'kill "$pid" 2>/dev/null || true; rm -f "$fixture" "$fixture.json"' EXIT
           node tools/trainlive/test-multiclass-sim.mjs http://localhost:3346 "$fixture.json" 30
 
+      - name: RBAP pilot PostgreSQL provisioning and assessment acceptance
+        id: gate_40
+        run: node tools/trainlive/test-rbap-provision.mjs
+
       - name: Record sanitized CI gate outcomes
         if: ${{ always() }}
         shell: bash
@@ -785,6 +789,7 @@ jobs:
           GATE_37: ${{ steps.gate_37.outcome }}
           GATE_38: ${{ steps.gate_38.outcome }}
           GATE_39: ${{ steps.gate_39.outcome }}
+          GATE_40: ${{ steps.gate_40.outcome }}
         run: |
           set -euo pipefail
           mkdir -p ci-evidence
@@ -829,6 +834,7 @@ jobs:
           printf '%s\t%s\t%s\n' 'gate_37' '3 parallel classes x 30+ participants — full session API simulation and browser UAT' "$GATE_37" >> "$report"
           printf '%s\t%s\t%s\n' 'gate_38' 'M01–M05 enterprise browser core acceptance' "$GATE_38" >> "$report"
           printf '%s\t%s\t%s\n' 'gate_39' '600 synthetic participants across 20 full-session classes' "$GATE_39" >> "$report"
+          printf '%s\t%s\t%s\n' 'gate_40' 'RBAP pilot PostgreSQL provisioning and assessment acceptance' "$GATE_40" >> "$report"
           cat "$report" >> "$GITHUB_STEP_SUMMARY"
       - name: Upload sanitized CI gate evidence
         if: ${{ always() }}
