@@ -159,6 +159,19 @@ import { validateBusinessEnv } from './business-preflight.mjs';
   assert.equal(badOrigin.ok, false);
   assert.ok(badOrigin.errors.some(e => /no trailing slash/.test(e)));
 
+  for (const overrides of [
+    { NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED: 'true' },
+    { TRAINLIVE_APP_ORIGIN: 'https://user:password@trainlive.rtiinstitute.id' },
+    { DATABASE_URL_NOTIFY: 'postgresql://trainlive_web:secretvalue@ep-other.ap-southeast-1.aws.neon.tech/trainlive' },
+  ]) {
+    assert.equal(validateBusinessEnv({...validEnv,...overrides}).ok, false);
+  }
+  assert.equal(validateBusinessEnv({
+    ...validEnv,
+    DATABASE_URL_APP: 'postgresql://trainlive_web:secretvalue@ep-prod-pooler.ap-southeast-1.aws.neon.tech/trainlive',
+    DATABASE_URL_NOTIFY: validEnv.DATABASE_URL_APP,
+  }).ok,true);
+
   const badNotify = validateBusinessEnv({
     ...validEnv,
     DATABASE_URL_NOTIFY: 'postgresql://trainlive_web:secretvalue@ep-prod-pooler.ap-southeast-1.aws.neon.tech/trainlive',
