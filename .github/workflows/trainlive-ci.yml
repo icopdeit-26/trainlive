@@ -652,7 +652,45 @@ jobs:
 
       - name: RBAP pilot PostgreSQL provisioning and assessment acceptance
         id: gate_40
-        run: node tools/trainlive/test-rbap-provision.mjs
+        shell: bash
+        timeout-minutes: 12
+        run: |
+          set -euo pipefail
+          test "$CI" = true
+          test "$DATABASE_URL_ADMIN" = 'postgresql://trainlive_owner:trainlive_ci_only@localhost:5432/trainlive'
+          node tools/trainlive/test-rbap-provision.mjs
+          umask 077
+          fixture="$(mktemp)"
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3347 > /tmp/trainlive-rbap.log 2>&1 &
+          pid=$!
+          finish_rbap() {
+            rc=$?
+            trap - EXIT
+            if [ "$rc" -ne 0 ]; then
+              grep -oE 'trainlive request failed; code=([A-Z0-9]{5}|UNCLASSIFIED)' /tmp/trainlive-rbap.log | sort | uniq -c || true
+            fi
+            kill "$pid" 2>/dev/null || true
+            rm -f "$fixture" "$fixture.json"
+            exit "$rc"
+          }
+          trap finish_rbap EXIT
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:3347/api/health >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://localhost:3347/api/health | jq -e '.ready==true'
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -c "TRUNCATE trainlive.join_throttle"
+          d="$(TZ=Asia/Jakarta date +%F)"
+          for n in 1 2; do
+            c="$(node tools/trainlive/seed-rbap.mjs --create-class "$d" "RBAP-API-$n" 30)"
+            id="$(jq -r .class_id <<<"$c")"
+            code="$(jq -r .join_code <<<"$c")"
+            psql "$DATABASE_URL_ADMIN" -q -v ON_ERROR_STOP=1 -c "UPDATE trainlive.class_item SET timer_sec=600 WHERE class_id='$id' AND timer_sec>0 AND type<>'test'"
+            tok="$(node tools/trainlive/provision-facilitator.mjs "$id" "rbap-api-$n@example.invalid" | tail -n 1)"
+            jq -nc --arg i "$id" --arg c "$code" --arg t "$tok" '{class_id:$i,join_code:$c,staff_token:$t}' >> "$fixture"
+          done
+          jq -s . "$fixture" > "$fixture.json"
+          node tools/trainlive/test-multiclass-sim.mjs http://localhost:3347 "$fixture.json" 30 rbap
 
       - name: 3 parallel classes x 30+ participants — full session API simulation and browser UAT
         id: gate_37
