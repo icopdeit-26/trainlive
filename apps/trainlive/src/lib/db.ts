@@ -22,8 +22,9 @@ export async function transaction<T>(claims:Claims|null, fn:(c:PoolClient)=>Prom
   const poolStart=performance.now();
   try {client=await getPool().connect();recordPoolWait(performance.now()-poolStart,false);}
   catch(err){recordPoolWait(performance.now()-poolStart,true);throw err;}
-  await client.query('BEGIN');
-  await client.query('SET LOCAL ROLE trainlive_app');
+  // Static simple-query batch: one network round trip, same transaction and restricted role.
+  // Do not interpolate user input. Claims remain parameterized and transaction-local.
+  await client.query('BEGIN; SET LOCAL ROLE trainlive_app');
   if (claims) {
    await client.query(
     'SELECT set_config($1,$2,true),set_config($3,$4,true),set_config($5,$6,true)',
