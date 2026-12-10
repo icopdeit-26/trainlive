@@ -6,3 +6,16 @@ ua();invalidateClass('a');assert.equal(a,1);ub();
 const bad=subscribeClass('a',()=>{throw Error('synthetic')});const good=subscribeClass('a',()=>a++);
 invalidateClass('a');assert.equal(a,2);bad();good();
 console.log('PASS: class invalidation isolation, unsubscribe and listener failure isolation');
+
+import {notifyConnectionString} from '../src/lib/notify-config.ts';
+const direct='postgresql://trainlive_web:synthetic@ep-test.example.invalid/trainlive';
+const pooled='postgresql://trainlive_web:synthetic@ep-test-pooler.example.invalid/trainlive';
+assert.equal(notifyConnectionString(direct,undefined,undefined),direct);
+assert.equal(notifyConnectionString(pooled,direct,undefined),direct);
+assert.equal(notifyConnectionString(pooled,undefined,'false'),null);
+assert.throws(()=>notifyConnectionString(pooled,undefined,undefined));
+assert.throws(()=>notifyConnectionString(pooled,direct.replace('trainlive_web','trainlive_owner'),undefined));
+assert.throws(()=>notifyConnectionString(pooled,direct.replace('/trainlive','/other'),undefined));
+assert.throws(()=>notifyConnectionString(pooled,direct.replace('ep-test','ep-other'),undefined));
+assert.throws(()=>notifyConnectionString(pooled,direct.replace('example.invalid','example.invalid:5433'),undefined));
+console.log('PASS: managed LISTEN endpoint, restricted role/database binding and polling fallback');
