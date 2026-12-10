@@ -2,27 +2,36 @@
 // Trusted operator only; DO NOT expose as a public API or run using the web role.
 // Provisions or resets password / TOTP 2FA enrollment for an ALREADY-approved Super Admin.
 //
-// Usage:
-//   node tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@domain.id "StrongPassword123!"
+// Usage (password read from a protected pipe, never argv):
+//   node tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@domain.id --password-stdin
 //   node tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@domain.id --reset-2fa
 import { randomBytes, scryptSync } from 'node:crypto';
 import pg from 'pg';
 
-const [classId, emailRaw, secretOrFlag] = process.argv.slice(2);
-if (!classId || !emailRaw || !secretOrFlag) {
-  throw Error(
-    'Usage:\n' +
-    '  node tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@domain.id "StrongPassword123!"\n' +
-    '  node tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@domain.id --reset-2fa'
-  );
+const [classId, emailRaw, mode, ...extra] = process.argv.slice(2);
+if (!classId || !emailRaw || extra.length || !['--password-stdin','--reset-2fa'].includes(mode)) {
+  throw Error('Usage: setup-admin-2fa.mjs CLASS_UUID EMAIL --password-stdin | --reset-2fa; never pass a password as an argument');
 }
-if (!process.env.DATABASE_URL_ADMIN) throw Error('DATABASE_URL_ADMIN required');
-
+if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(classId)) throw Error('Invalid class UUID');
 const email = emailRaw.trim().toLowerCase();
-const isReset2FA = secretOrFlag === '--reset-2fa';
-if (!isReset2FA && secretOrFlag.length < 12) {
-  throw Error('Admin password must be at least 12 characters long');
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw Error('Invalid administrator email');
+if (!process.env.DATABASE_URL_ADMIN) throw Error('DATABASE_URL_ADMIN required');
+const isReset2FA = mode === '--reset-2fa';
+
+async function readPassword() {
+  if (process.stdin.isTTY) throw Error('Use a protected pipe; direct terminal input may echo');
+  let input = '';
+  process.stdin.setEncoding('utf8');
+  for await (const chunk of process.stdin) {
+    input += chunk;
+    if (Buffer.byteLength(input, 'utf8') > 1026) throw Error('Password input too long');
+  }
+  const password = input.replace(/\r?\n$/, '');
+  if (/[\r\n\u0000]/.test(password) || Array.from(password).length < 12 || Buffer.byteLength(password,'utf8') > 1024)
+    throw Error('Provide exactly one password of at least 12 characters and at most 1024 bytes');
+  return password;
 }
+const password = isReset2FA ? null : await readPassword();
 
 function hashPassword(plain) {
   const N = 16384;
@@ -69,7 +78,7 @@ try {
     await db.query('COMMIT');
     console.info('Admin 2FA device reset. Next login on /admin/login will show a fresh QR code.');
   } else {
-    const hash = hashPassword(secretOrFlag);
+    const hash = hashPassword(password);
     await db.query(
       `UPDATE trainlive.staff_user
        SET password_hash = $2, failed_login_count = 0, locked_until = NULL

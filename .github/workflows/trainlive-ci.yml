@@ -235,6 +235,7 @@ jobs:
           node --experimental-strip-types apps/trainlive/tests/oidc-google.mjs
           node --experimental-strip-types apps/trainlive/tests/themes.mjs
           node --experimental-strip-types apps/trainlive/tests/admin-2fa.mjs
+          node tools/trainlive/test-admin-bootstrap-input.mjs
           node --experimental-strip-types apps/trainlive/tests/operations-telemetry.mjs
           node --experimental-strip-types apps/trainlive/tests/operations-backup.mjs
           node --experimental-strip-types apps/trainlive/tests/certificate-pdf.mjs

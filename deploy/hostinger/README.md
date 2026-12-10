@@ -168,9 +168,12 @@ docker compose --env-file deploy/hostinger/hostinger.env \
   -f deploy/hostinger/compose.yaml run --rm tools \
   tools/trainlive/promote-admin.mjs CLASS_UUID admin@rtiinstitute.id APPROVE-TRAINLIVE-SUPER-ADMIN
 
-docker compose --env-file deploy/hostinger/hostinger.env \
-  -f deploy/hostinger/compose.yaml run --rm tools \
-  tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@rtiinstitute.id "<unique-password-from-secure-operator-input>"
+set +x
+read -rsp "Approved admin password: " admin_password; printf "\n"
+printf "%s\n" "$admin_password" | docker compose --env-file deploy/hostinger/hostinger.env \
+  -f deploy/hostinger/compose.yaml run --rm -T tools \
+  tools/trainlive/setup-admin-2fa.mjs CLASS_UUID admin@rtiinstitute.id --password-stdin
+unset admin_password
 ```
 
 On the first sign-in at `https://trainlive.rtiinstitute.id/admin/login`, TrainLive displays a TOTP QR code to enroll Google Authenticator / Authy / Microsoft Authenticator. All subsequent logins require email, password and a live 6-digit 2FA code.
