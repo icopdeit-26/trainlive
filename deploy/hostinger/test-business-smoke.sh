@@ -24,9 +24,11 @@ case "$url" in
  https://training.test.invalid/)
   printf 'TrainLive' >"$body"
   printf 'content-security-policy: default-src self\nstrict-transport-security: max-age=31536000\nx-content-type-options: nosniff\nx-frame-options: DENY\ncross-origin-opener-policy: same-origin-allow-popups\ncross-origin-resource-policy: same-origin\n' >"$headers"; printf 200;;
- https://training.test.invalid/admin/login) printf 'Login Administrator' >"$body"; printf 200;;
+ https://training.test.invalid/admin/login)
+  if [[ "${TEST_MFA_MODE:-local}" == 'missing' ]]; then printf 'Login Administrator' >"$body"; printf 200; exit; fi
+  printf 'Login Administrator <div data-auth-mode="local-totp"><input id="admin-email"><input id="admin-password"></div>' >"$body"; printf 200;;
  https://training.test.invalid/verify-certificate) printf 'Verifikasi Sertifikat' >"$body"; printf 200;;
- https://training.test.invalid/lms) printf 404;;
+ https://training.test.invalid/host/*/lms|https://training.test.invalid/class/*/learn|https://training.test.invalid/api/class/*/lms|https://training.test.invalid/api/class/*/learn) printf '%s' "${TEST_LMS_STATUS:-404}";;
  https://training.test.invalid/api/health)
   printf 'cache-control: no-store\n' >"$headers"
   if [[ "${TEST_UNREADY:-false}" == true ]]; then printf '{"service":"trainlive","status":"migration_required","ready":false}' >"$body"; printf 503
@@ -46,4 +48,13 @@ fi
 if bash "$root/smoke.sh" --domain 'https://training.test.invalid'; then
  echo "Malformed hostname accepted"; exit 1
 fi
+
+if TEST_MFA_MODE=missing bash "$root/smoke.sh" --domain training.test.invalid >"$tmp/missing-mfa" 2>&1; then
+  echo "Expected missing local TOTP form to fail smoke" >&2; exit 1
+fi
+grep -q "local TOTP login form is unavailable" "$tmp/missing-mfa"
+if TEST_LMS_STATUS=200 bash "$root/smoke.sh" --domain training.test.invalid >"$tmp/enabled-lms" 2>&1; then
+  echo "Expected active LMS routes to fail smoke" >&2; exit 1
+fi
+grep -q "expected 404 at" "$tmp/enabled-lms"
 echo "PASS: native smoke contract (mocked HTTP; no hosted acceptance implied)"

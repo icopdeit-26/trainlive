@@ -140,7 +140,10 @@ export async function GET() {
                 ))
                 AND (NOT $2::boolean OR (
                   to_regprocedure('trainlive.lookup_super_admin_2fa(text)') IS NOT NULL
-                  AND to_regprocedure('trainlive.complete_admin_2fa_login(uuid,uuid,bigint)') IS NOT NULL
+                  AND has_function_privilege(current_user,to_regprocedure('trainlive.lookup_super_admin_2fa(text)'),'EXECUTE')
+                  AND has_function_privilege(current_user,to_regprocedure('trainlive.record_admin_2fa_failure(uuid,uuid,text)'),'EXECUTE')
+                  AND has_function_privilege(current_user,to_regprocedure('trainlive.enroll_admin_totp(uuid,uuid,text,bigint)'),'EXECUTE')
+                  AND has_function_privilege(current_user,to_regprocedure('trainlive.complete_admin_2fa_login(uuid,uuid,bigint)'),'EXECUTE')
                 ))
                   AS runtime_procedures_ready`, [LMS_ENABLED, requireLocal2FA]);
       const row=result.rows[0];
