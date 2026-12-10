@@ -7,7 +7,8 @@ import {BrandLogoMark} from '@/components/BrandLogo';
 type Summary={
  participants:number;pre_submitted:number;post_submitted:number;post_pass_75:number;
  post_pass_pct_of_enrolled:number;pre_mean:number|null;post_mean:number|null;paired_mean_gain:number|null;
- target_post_met:boolean;target_gain_met:boolean;target_definitions:string;attendance_note:string
+ target_post_met:boolean;target_gain_met:boolean;target_definitions:string;attendance_note:string;
+ outcome_profile?:'rbap'|'default';normalized_gain?:number|null;normalized_gain_count?:number;
 };
 type Participant={
  participant_id:string;display_name:string;unit:string;pre_score:number|null;
@@ -314,7 +315,7 @@ export default function ClassReport(){
 
        <div className="mt-4 grid gap-3.5 md:grid-cols-2">
         <div className="rpt-outcome-tile">
-         <p className="text-[13px] font-extrabold text-[#143145]">≥ 80% peserta meraih nilai ≥ 75</p>
+         <p className="text-[13px] font-extrabold text-[#143145]">{summary?.outcome_profile==='rbap'?'Rata-rata post-test ≥ 75':'≥ 80% peserta meraih nilai ≥ 75'}</p>
          <span className={'rpt-outcome-pill '+(summary?.target_post_met?'is-met':'is-unmet')}>
           {summary?.target_post_met?(
            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -326,7 +327,7 @@ export default function ClassReport(){
         </div>
 
         <div className="rpt-outcome-tile">
-         <p className="text-[13px] font-extrabold text-[#143145]">Kenaikan rata-rata ≥ 20 poin</p>
+         <p className="text-[13px] font-extrabold text-[#143145]">{summary?.outcome_profile==='rbap'?'Normalized gain ≥ 0,4':'Kenaikan rata-rata ≥ 20 poin'}</p>
          <span className={'rpt-outcome-pill '+(summary?.target_gain_met?'is-met':'is-unmet')}>
           {summary?.target_gain_met?(
            <svg className="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -338,6 +339,7 @@ export default function ClassReport(){
         </div>
        </div>
 
+       {summary?.outcome_profile==='rbap'&&<div className="mt-3 text-sm text-[#143145]"><strong>Normalized gain: {summary.normalized_gain==null?'N/A':summary.normalized_gain.toLocaleString('id-ID',{maximumFractionDigits:3})}</strong><p className="text-xs text-[#748998]">Pasangan nilai valid: {summary.normalized_gain_count??0}. Pre-test 100 dikecualikan karena penyebut nol.</p><p className="text-xs text-[#748998]">{summary.target_definitions}</p></div>}
        <p className="mt-4 text-[11.5px] leading-relaxed text-[#748998]">
         {summary?.pre_mean!==null&&summary?.post_mean!==null
          ?`Rata-rata Pre-Test: ${summary?.pre_mean} · Rata-rata Post-Test: ${summary?.post_mean} · Dihitung dari ${pairedCount.toLocaleString('id-ID')} peserta berpasangan.`
