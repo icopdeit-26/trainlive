@@ -77,8 +77,8 @@ export function validateBusinessEnv(env = process.env) {
     } else {
       if (notifyDb.pooled) errors.push('DATABASE_URL_NOTIFY must be a direct (non-pooled) endpoint');
       if (OWNER_USERNAMES.has(notifyDb.user)) errors.push('DATABASE_URL_NOTIFY must use the restricted runtime login, never owner');
-      if (appDb.ok && (notifyDb.user !== appDb.user || notifyDb.database !== appDb.database)) {
-        errors.push('DATABASE_URL_NOTIFY must match DATABASE_URL_APP restricted user and database');
+      if (appDb.ok && (notifyDb.user !== appDb.user || notifyDb.database !== appDb.database || notifyDb.host !== appDb.host.replace('-pooler.', '.'))) {
+        errors.push('DATABASE_URL_NOTIFY must match DATABASE_URL_APP restricted user, database and compute endpoint');
       }
     }
   }
@@ -90,7 +90,7 @@ export function validateBusinessEnv(env = process.env) {
   } else {
     try {
       const u = new URL(origin);
-      if (u.protocol !== 'https:' || u.pathname !== '/' || u.search || u.hash || origin.endsWith('/') || u.hostname.includes('example')) {
+      if (u.protocol !== 'https:' || u.username || u.password || u.pathname !== '/' || u.search || u.hash || origin.endsWith('/') || u.hostname.includes('example')) {
         errors.push('TRAINLIVE_APP_ORIGIN must be an exact https:// origin with no trailing slash or path');
       } else {
         checks.push(`TRAINLIVE_APP_ORIGIN: ${origin}`);
@@ -143,7 +143,7 @@ export function validateBusinessEnv(env = process.env) {
   // 8. LMS gate
   const lms = env.NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED || 'false';
   if (lms !== 'false') {
-    warnings.push(`NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED=${lms}; release gate requires false until PH21 LMS sign-off`);
+    errors.push('NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED must be false until PH21 LMS sign-off');
   } else {
     checks.push('NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED: false');
   }
@@ -212,7 +212,7 @@ async function checkDatabaseReadOnly(env = process.env) {
         inventory = inv;
       }
 
-      const adminReady = Boolean(info.tls_active || mode === 'disable') &&
+      const adminReady = Boolean(mode === 'verify-full' && info.tls_active) &&
         pendingFiles.length === 0 && changedFiles.length === 0 && unknownFiles.length === 0;
       if (!adminReady) report.ok = false;
       report.admin = {
@@ -248,7 +248,7 @@ async function checkDatabaseReadOnly(env = process.env) {
                  AS core_v60_procedures_ready
       `)).rows[0];
       await db.query('COMMIT');
-      const runtimeReady = Boolean(r.preflight?.ready && r.core_v60_procedures_ready);
+      const runtimeReady = Boolean(mode === 'verify-full' && r.tls_active && r.preflight?.ready && r.core_v60_procedures_ready);
       if (!runtimeReady) report.ok = false;
       report.runtime = {
         host,
@@ -271,7 +271,7 @@ async function checkDatabaseReadOnly(env = process.env) {
   return report;
 }
 
-const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
+const isMain = process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1]);
 if (isMain) {
   const args = new Set(process.argv.slice(2));
   const checkEnv = args.has('--check-env');
