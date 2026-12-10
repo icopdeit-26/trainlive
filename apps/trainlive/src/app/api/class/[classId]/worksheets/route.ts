@@ -72,9 +72,9 @@ export async function POST(req:Request,{params}:{params:Promise<{classId:string}
  try {
   return await transaction({classId:s.classId,participantId:s.participantId},async db=>{
    // One RLS-scoped statement retrieves the worksheet and its deadline context.
-   const ws=(await db.query<Ws & {due:boolean;max_target:string}>(
-    "SELECT w.id,w.ws_key,w.payload,w.due_at,now()<=w.due_at AS due,((c.start_at AT TIME ZONE c.timezone)::date+30)::text AS max_target FROM trainlive.class_worksheet w JOIN trainlive.class_session c ON c.id=w.class_id WHERE w.class_id=$1 AND w.id=$2",
-    [s.classId,worksheetId])).rows[0];
+   const ws=(await db.query<Ws & {due:boolean;max_target:string;existing_status:string|null}>(
+    "SELECT w.id,w.ws_key,w.payload,w.due_at,now()<=w.due_at AS due,((c.start_at AT TIME ZONE c.timezone)::date+30)::text AS max_target,s.status AS existing_status FROM trainlive.class_worksheet w JOIN trainlive.class_session c ON c.id=w.class_id LEFT JOIN trainlive.worksheet_submission s ON s.class_id=w.class_id AND s.class_worksheet_id=w.id AND s.participant_id=$3 WHERE w.class_id=$1 AND w.id=$2",
+    [s.classId,worksheetId,s.participantId])).rows[0];
    if(!ws)return NextResponse.json({error:'Worksheet tidak ditemukan di kelas Anda.'},{status:403});
    if(ws.ws_key==='LK2')return NextResponse.json({error:'LK2 dihasilkan otomatis.'},{status:403});
    if(!ws.due)return NextResponse.json({error:'Batas pengumpulan sudah berlalu.'},{status:409});
@@ -85,7 +85,12 @@ export async function POST(req:Request,{params}:{params:Promise<{classId:string}
    // INSERT DO NOTHING avoids the UPDATE RLS USING check on a locked row.
    // A separate conditional UPDATE observes the winning concurrent transaction.
    const values=[s.classId,worksheetId,s.participantId,dataString,submit?'submitted':'draft'];
-   let saved=(await db.query(
+   // A previously submitted row is immutable under RLS. Avoid a redundant
+   // conflict probe on normal draft updates and repeated submissions.
+   if(ws.existing_status==='submitted')return NextResponse.json({error:'Worksheet sudah disubmit dan terkunci.'},{status:409});
+   // If no submission was visible, keep the proven INSERT DO NOTHING path.
+   // A concurrent insert can still win; the conditional UPDATE below handles it.
+   let saved=ws.existing_status==='draft'?undefined:(await db.query(
     "INSERT INTO trainlive.worksheet_submission(class_id,class_worksheet_id,participant_id,data_json,status,submitted_at) VALUES($1,$2,$3,$4,$5,CASE WHEN $5='submitted' THEN now() ELSE NULL END) ON CONFLICT(class_id,class_worksheet_id,participant_id) DO NOTHING RETURNING id,status",
     values)).rows[0];
    if(!saved) saved=(await db.query(
