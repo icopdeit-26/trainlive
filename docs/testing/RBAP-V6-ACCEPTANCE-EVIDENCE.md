@@ -53,3 +53,19 @@ The existing 470-ID ledger lists 31 historical CI_MATCH, 433 RELATED_ONLY and 6 
 
 ## Pilot release gates
 Independent review and protected integration; exact release CI; browser pilot; security assessment; approved scope and performance acceptance; verified VPS/database/HTTPS; tested backup/restore and rollback; actual trainer MFA and class assignment; business acceptance before distribution of join code. LMS remains OFF. Use original PowerPoint and Excel for workbook-assisted pilot; no native conversion claimed.
+
+
+## Follow-up evidence — PR #3 exact SHA be6aca36 (2026-12-10)
+
+[CI run 48449788157](https://github.com/icopdeit-26/trainlive/actions/runs/48449788157), job 148822741726, completed success, 48/48 recorded steps. RBAP two classes x 30 participants, two actual browser participants per class, completed all activities, worksheet actions and trainer report/export. The following are supplemental synthetic CI evidence, not hosted UAT:
+
+| ID | Follow-up status | Scope |
+|---|---|---|
+| RBAP-V6-18 | PASS | Join HTTP 200 and authenticated class UI navigation |
+| RBAP-V6-19 | PASS | Browser PRE/POST all 20 questions |
+| RBAP-V6-20 | PASS | Browser quizzes and workshop debrief |
+| RBAP-V6-21 | PASS | Four worksheet draft and submit flows |
+| RBAP-V6-22 | PASS | Trainer normalized gain visible |
+| RBAP-V6-23 | FAIL | API p95 313 ms vs 300 ms strict SLA |
+
+Cumulative supplemental evidence: 22/30 synthetic assertion PASS, 1 SLA FAIL, 7 hosted/business cases pending; no production status inferred. Baseline table above remains an immutable historical record. CTC 90 seats p95 336 ms and CTC 600 seats p95 1606 ms; SSE 90 subscribers max 38 ms and zero foreign events. Runner variability prevents attributing the entire reduction to code. Follow-up changes to heartbeat and items require fresh exact-SHA CI and representative staging benchmark. Do not promote the original 470 ledger en masse or claim unique target 500 reached until deduplication.

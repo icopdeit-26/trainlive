@@ -11,11 +11,12 @@ export async function POST(req:Request,{params}:{params:Promise<{classId:string}
  if(s.kind!=='participant')return NextResponse.json({error:'forbidden'},{status:403});
  try{
   await transaction({classId:s.classId,participantId:s.participantId},async db=>{
-   const p=await db.query('UPDATE trainlive.participant SET last_seen_at=now() WHERE class_id=$1 AND id=$2 RETURNING id',
+   // The write CTE preserves membership enforcement and atomic attendance logging.
+   // If RLS rejects the participant UPDATE, no attendance row can be inserted.
+   const result=await db.query(
+    "WITH member AS (UPDATE trainlive.participant SET last_seen_at=now() WHERE class_id=$1 AND id=$2 RETURNING class_id,id) INSERT INTO trainlive.attendance_log(class_id,participant_id,event) SELECT class_id,id,'heartbeat' FROM member",
     [s.classId,s.participantId]);
-   if(p.rowCount!==1)throw Object.assign(new Error('not member'),{code:'42501'});
-   await db.query("INSERT INTO trainlive.attendance_log(class_id,participant_id,event) VALUES($1,$2,'heartbeat')",
-    [s.classId,s.participantId]);
+   if(result.rowCount!==1)throw Object.assign(new Error('not member'),{code:'42501'});
   });
   return NextResponse.json({ok:true},{headers:{'Cache-Control':'no-store'}});
  }catch(e){return privateError(e)}
