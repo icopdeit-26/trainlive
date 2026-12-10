@@ -88,6 +88,32 @@ jobs:
           set -euo pipefail
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -c "CREATE DATABASE trainlive_upgrade_ci"
           export DATABASE_URL_ADMIN="${DATABASE_URL_ADMIN%/*}/trainlive_upgrade_ci"
+          # Real-PG fault injection: a ledger-write failure must roll back DDL.
+          # This database was created solely for this disposable CI job.
+          test "$DATABASE_URL_ADMIN" = 'postgresql://trainlive_owner:trainlive_ci_only@localhost:5432/trainlive_upgrade_ci'
+          node tools/trainlive/db-setup.mjs migrate --through=001
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT relrowsecurity FROM pg_class WHERE oid='trainlive.participant'::regclass")" = f
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE FUNCTION trainlive_meta.ci_reject_migration() RETURNS trigger
+          LANGUAGE plpgsql AS $fn$
+          BEGIN
+            IF NEW.filename='002_rls.sql' THEN
+              RAISE EXCEPTION 'ci ledger rejection';
+            END IF;
+            RETURN NEW;
+          END;
+          $fn$;
+          CREATE TRIGGER ci_reject_migration BEFORE INSERT ON trainlive_meta.schema_migration
+            FOR EACH ROW EXECUTE FUNCTION trainlive_meta.ci_reject_migration();
+          SQL
+          if node tools/trainlive/db-setup.mjs migrate --through=002; then
+            echo "Ledger rejection should fail migration"; exit 1
+          fi
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = 1
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT relrowsecurity FROM pg_class WHERE oid='trainlive.participant'::regclass")" = f
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -c 'DROP TRIGGER ci_reject_migration ON trainlive_meta.schema_migration; DROP FUNCTION trainlive_meta.ci_reject_migration();'
+          node tools/trainlive/db-setup.mjs migrate --through=002
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT relrowsecurity FROM pg_class WHERE oid='trainlive.participant'::regclass")" = t
           node tools/trainlive/db-setup.mjs migrate --through=022
           test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = 22
           node tools/trainlive/seed.mjs

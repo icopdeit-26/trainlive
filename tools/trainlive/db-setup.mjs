@@ -64,6 +64,19 @@ function migrationFiles() {
     });
 }
 
+// Migration files own their outer BEGIN/COMMIT. Append the ledger write
+// BEFORE the final COMMIT so DDL and tracking cannot diverge on failure.
+// Names and hashes originate only from the validated, checked-out manifest.
+function atomicMigrationSql(m) {
+  if (!/^\d{3}_[a-z0-9_]+\.sql$/.test(m.file) || !/^[a-f0-9]{64}$/.test(m.sha))
+    throw Error('invalid migration filename or digest');
+  const start = /^\s*(?:--[^\r\n]*\r?\n\s*)*BEGIN\s*;/i;
+  const tail = /(^|\r?\n)[ \t]*COMMIT;[ \t]*(?:\r?\n[ \t]*)*$/i;
+  if (!start.test(m.sql) || !tail.test(m.sql))
+    throw Error(m.file + ': migration must have an explicit BEGIN/COMMIT envelope');
+  return m.sql.replace(tail, "\nINSERT INTO trainlive_meta.schema_migration(filename,sha256) VALUES ('" + m.file + "','" + m.sha + "');\nCOMMIT;\n");
+}
+
 async function ensureMeta(db) {
   await db.query(`CREATE SCHEMA IF NOT EXISTS trainlive_meta;
     REVOKE ALL ON SCHEMA trainlive_meta FROM PUBLIC;
@@ -93,7 +106,12 @@ async function readMeta(db) {
 async function status(db) {
   const applied = await readMeta(db);
   let pending = 0;
-  for (const m of migrationFiles()) {
+  const files = migrationFiles();
+  const known = new Set(files.map(m => m.file));
+  for (const file of applied.keys()) {
+    if (!known.has(file)) { console.error('UNKNOWN-APPLIED      ' + file); pending++; }
+  }
+  for (const m of files) {
     const sha = applied.get(m.file);
     const state = !sha ? 'PENDING' : sha === m.sha ? 'applied' : 'CHANGED-AFTER-APPLY';
     if (state !== 'applied') pending++;
@@ -114,6 +132,25 @@ async function migrate(db, baselineThrough, through) {
     if (core && applied.size === 0 && !baselineThrough)
       fail('schema trainlive already exists but no tracking rows. If it was migrated manually, rerun with --baseline-through=NNN (last applied file number).');
     if (through && !files.some(m => m.num === through)) fail("unknown migration limit");
+    // Reconcile the entire applied ledger before executing any pending DDL.
+    const known = new Map(files.map(m => [m.file,m]));
+    const numbers = new Set();
+    for (const m of files) {
+      if (numbers.has(m.num)) fail('duplicate migration number ' + m.num);
+      numbers.add(m.num);
+    }
+    for (const [file, sha] of applied) {
+      if (!known.has(file)) fail('unknown applied migration: ' + file);
+      if (known.get(file).sha !== sha) fail(file + ' changed after it was applied; create a new migration instead');
+    }
+    let gap = false;
+    for (const m of files) {
+      if (!applied.has(m.file)) gap = true;
+      else if (gap) fail('migration ledger has an unapplied predecessor: ' + m.file);
+      if ((!through || m.num <= through) && !applied.has(m.file) && !(baselineThrough && m.num <= baselineThrough)) {
+        try { atomicMigrationSql(m); } catch (e) { fail(e.message); }
+      }
+    }
     for (const m of files) {
       if (through && m.num > through) break;
       const sha = applied.get(m.file);
@@ -126,10 +163,9 @@ async function migrate(db, baselineThrough, through) {
         console.info(`baseline ${m.file}`);
         continue;
       }
-      // Each migration file owns its BEGIN/COMMIT; stop at the first error.
-      try { await db.query(m.sql); }
+      // Apply migration and ledger entry in the SAME database transaction.
+      try { await db.query(atomicMigrationSql(m)); }
       catch (e) { await db.query('ROLLBACK').catch(() => {}); fail(`${m.file} failed: ${e.message}`); }
-      await db.query('INSERT INTO trainlive_meta.schema_migration(filename,sha256) VALUES($1,$2)', [m.file, m.sha]);
       console.info(`applied  ${m.file}`);
     }
     console.info('migrations up to date');
