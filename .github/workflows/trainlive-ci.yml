@@ -650,6 +650,10 @@ jobs:
           jq -s . "$fixture" > "$fixture.json"
           node tools/trainlive/test-distributed-multiclass.mjs http://localhost:3358 http://localhost:3359 "$fixture.json"
 
+      - name: RBAP pilot PostgreSQL provisioning and assessment acceptance
+        id: gate_40
+        run: node tools/trainlive/test-rbap-provision.mjs
+
       - name: 3 parallel classes x 30+ participants — full session API simulation and browser UAT
         id: gate_37
         shell: bash
@@ -752,10 +756,6 @@ jobs:
           jq -s . "$fixture" > "$fixture.json"
           trap 'kill "$pid" 2>/dev/null || true; rm -f "$fixture" "$fixture.json"' EXIT
           node tools/trainlive/test-multiclass-sim.mjs http://localhost:3346 "$fixture.json" 30
-
-      - name: RBAP pilot PostgreSQL provisioning and assessment acceptance
-        id: gate_40
-        run: node tools/trainlive/test-rbap-provision.mjs
 
       - name: Record sanitized CI gate outcomes
         if: ${{ always() }}
