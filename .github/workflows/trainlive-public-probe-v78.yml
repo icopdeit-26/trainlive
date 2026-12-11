@@ -1,0 +1,42 @@
+name: TrainLive public HTTPS diagnostic (read-only)
+on:
+  push:
+    branches: [ops/v78-public-health-probe]
+permissions: {}
+jobs:
+  public-probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: DNS, verified TLS and public readiness
+        shell: bash
+        run: |
+          set -euo pipefail
+          failed=0
+          for host in trainlive.rtiinstitute.id staging-trainlive.rtiinstitute.id; do
+            echo "PROBE host=$host"
+            if ! getent ahosts "$host" >/dev/null; then
+              echo "RESULT host=$host dns=unresolved"
+              failed=1
+              continue
+            fi
+            echo "RESULT host=$host dns=resolved"
+            body="$(mktemp)"
+            if meta="$(curl --silent --show-error --proto '=https' --connect-timeout 8 --max-time 15 --output "$body" --write-out '%{http_code} %{ssl_verify_result}' "https://$host/api/health")"; then
+              read -r http tls <<< "$meta"
+              echo "RESULT host=$host http=$http tlsVerify=$tls"
+              # Emit only whitelisted service state, never arbitrary response contents.
+              if jq -e '.service=="trainlive" and .ready==true and .status=="ready"' "$body" >/dev/null 2>&1 && [[ "$http" == 200 && "$tls" == 0 ]]; then
+                echo "RESULT host=$host readiness=ready"
+              else
+                status="$(jq -r 'if (.status | IN("setup_required","migration_required","seed_required","unsafe_runtime_role","rls_required","unavailable","ready")) then .status else "unknown" end' "$body" 2>/dev/null || true)"
+                echo "RESULT host=$host readiness=${status:-unknown}"
+                failed=1
+              fi
+            else
+              echo "RESULT host=$host https=failed"
+              failed=1
+            fi
+            rm -f "$body"
+          done
+          exit "$failed"
