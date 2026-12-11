@@ -73,7 +73,10 @@ export async function backup(env=process.env){
     await run('rclone',['copyto',encrypted,c.remote+'/'+name],c.safeEnv);
     await run('rclone',['copyto',checksum,c.remote+'/'+name+'.sha256'],c.safeEnv);
     await run('rclone',['copyto',c.remote+'/'+name,download],c.safeEnv);
-    if(await digest(download)!==sha)throw Error('Offsite archive checksum mismatch');
+    await run('rclone',['copyto',c.remote+'/'+name+'.sha256',download+'.sha256'],c.safeEnv);
+    if(await digest(download)!==sha ||
+       fs.readFileSync(download+'.sha256','utf8')!==sha+'  '+name+'\n')
+      throw Error('Offsite archive or checksum manifest mismatch');
     fs.renameSync(encrypted,dest);fs.renameSync(checksum,dest+'.sha256');
     return {status:'encrypted_offsite_verified',archive:basename(dest),sha256:sha,restoreVerified:false};
   }finally{
