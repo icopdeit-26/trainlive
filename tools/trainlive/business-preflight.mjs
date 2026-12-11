@@ -23,6 +23,7 @@ function parsePgUrl(raw, name) {
     if (url.protocol !== 'postgresql:' && url.protocol !== 'postgres:') {
       return { ok: false, error: `${name} must use postgresql:// scheme` };
     }
+    if (!url.hostname || !url.username || !url.password) return {ok:false,error:`${name} requires host, username and password`};
     return {
       ok: true,
       host: url.hostname.toLowerCase(),
@@ -36,7 +37,7 @@ function parsePgUrl(raw, name) {
   }
 }
 
-export function validateBusinessEnv(env = process.env) {
+export function validateBusinessEnv(env = process.env, {runtimeOnly=false} = {}) {
   const errors = [];
   const warnings = [];
   const checks = [];
@@ -56,6 +57,12 @@ export function validateBusinessEnv(env = process.env) {
       errors.push('DATABASE_URL_APP must include database name (e.g. /trainlive)');
     }
     checks.push(`DATABASE_URL_APP: host=${appDb.host} user=${appDb.user} db=${appDb.database} pooled=${appDb.pooled}`);
+  }
+
+  if (runtimeOnly) {
+    for (const key of ['DATABASE_URL_ADMIN','TRAINLIVE_APP_DB_PASSWORD','TRAINLIVE_BACKUP_AGE_IDENTITY','TRAINLIVE_BACKUP_GPG_PRIVATE_KEY']) {
+      if (env[key]) errors.push(`${key} is forbidden in the web runtime`);
+    }
   }
 
   // 2. Ensure DATABASE_URL_ADMIN is not identical to DATABASE_URL_APP and warn if present in runtime env
@@ -135,11 +142,20 @@ export function validateBusinessEnv(env = process.env) {
 
   // 7. MFA auth path
   const local2fa = env.TRAINLIVE_ADMIN_LOCAL_2FA === 'true';
-  const oidcConfigured = Boolean(
-    env.TRAINLIVE_OIDC_ISSUER?.trim() &&
-    env.TRAINLIVE_OIDC_CLIENT_ID?.trim() &&
-    env.TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS?.trim()
-  );
+  // Match staffOIDCConfig's actual runtime requirements, not presence alone.
+  let oidcConfigured = false;
+  try {
+    const issuer = new URL(env.TRAINLIVE_OIDC_ISSUER || '');
+    const publicOrigin = new URL(origin);
+    const domains = (env.TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS || '').split(',')
+      .map(s=>s.trim().toLowerCase()).filter(s=>/^[a-z0-9.-]+\.[a-z]{2,}$/.test(s));
+    oidcConfigured = Boolean(issuer.protocol==='https:' && !issuer.username && !issuer.password &&
+      publicOrigin.protocol==='https:' && !publicOrigin.username && !publicOrigin.password &&
+      publicOrigin.pathname==='/' && !publicOrigin.search && !publicOrigin.hash &&
+      env.TRAINLIVE_OIDC_CLIENT_ID?.trim() && domains.length &&
+      (!issuer.hostname.endsWith('.auth0.com') || env.TRAINLIVE_OIDC_CLIENT_SECRET?.trim()));
+  } catch { /* missing or malformed OIDC config */ }
+  if (runtimeOnly && !local2fa && !oidcConfigured) errors.push('OIDC-only setup requires HTTPS issuer, client ID, valid email domain, exact origin and Auth0 client secret if applicable');
   if (!local2fa && !oidcConfigured) {
     errors.push('Staff MFA required: set TRAINLIVE_ADMIN_LOCAL_2FA=true (standalone Super Admin TOTP) and/or configure OIDC MFA');
   } else {
@@ -302,15 +318,17 @@ async function checkDatabaseReadOnly(env = process.env) {
 const isMain = process.argv[1] && resolve(fileURLToPath(import.meta.url)) === resolve(process.argv[1]);
 if (isMain) {
   const args = new Set(process.argv.slice(2));
-  const checkEnv = args.has('--check-env');
+  const runtimeOnly = args.has('--check-runtime-env');
+  const checkEnv = args.has('--check-env') || runtimeOnly;
+  if (runtimeOnly && args.has('--check-db')) { console.error('Runtime-only validation must not open database connections'); process.exit(1); }
   const checkDb = args.has('--check-db');
   if (!checkEnv && !checkDb) {
-    console.error('Usage: node tools/trainlive/business-preflight.mjs --check-env [--check-db] | --check-db');
+    console.error('Usage: node tools/trainlive/business-preflight.mjs --check-runtime-env | --check-env [--check-db] | --check-db');
     process.exit(1);
   }
   let ok = true;
   if (checkEnv) {
-    const res = validateBusinessEnv(process.env);
+    const res = validateBusinessEnv(process.env, {runtimeOnly});
     for (const c of res.checks) console.info(`  [OK]   ${c}`);
     for (const w of res.warnings) console.warn(`  [WARN] ${w}`);
     for (const e of res.errors) console.error(`  [FAIL] ${e}`);
