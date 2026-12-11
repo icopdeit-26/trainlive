@@ -104,3 +104,25 @@ try {
 node tools/trainlive/business-smoke.mjs --domain trainlive.rtiinstitute.id
 ```
 Note: `business-smoke.mjs` is technical smoke verification only; real MFA admin login/logout, class isolation, and verified offsite encrypted backup/restore remain mandatory before opening participant access.
+
+
+## V7.5 native offsite backup gate (operator workstation, not Hostinger)
+The original production DB is still at 015 (six classes and six participants); staging and recovery rehearsal are at 060. Existing provider snapshot `snap-shiny-term-b3szmfvn` is retained. Do not overwrite it or finalize a restore. Use the native encrypted backup only after an authorized storage destination and operator identity are configured. Never put these operator variables in the website environment.
+
+Install PostgreSQL 16 client tools (`pg_dump`), age and rclone on a trusted Windows/Linux/macOS workstation. Configure an approved encrypted/offsite rclone remote and a trusted CA bundle for the direct Neon endpoint. Configure locally:
+- DATABASE_URL_ADMIN: existing direct Neon owner connection, protected secret; no pooler
+- TRAINLIVE_DB_SSL=verify-full
+- TRAINLIVE_BACKUP_CA_FILE: approved CA bundle file path
+- TRAINLIVE_BACKUP_AGE_RECIPIENT: public age recipient (keep private identity separately)
+- TRAINLIVE_BACKUP_OFFSITE_TARGET: approved rclone remote:path, not a local directory
+- TRAINLIVE_BACKUP_DIR: private non-repository directory with restricted OS permissions
+
+Run `node tools/trainlive/business-backup.mjs --approved-offsite-backup`. The custom archive is streamed through age; no plaintext dump is written. Only encrypted archive and checksum are uploaded; an encrypted copy is downloaded and hash-compared. Record resulting archive hash and status. This is not a restore certification.
+
+On a separate approved operator recovery machine, retrieve the encrypted archive and checksum from offsite, set TRAINLIVE_BACKUP_AGE_IDENTITY to the private key file securely, and run:
+```bash
+TRAINLIVE_RESTORE_EXPECTED_MIGRATION=015 bash deploy/hostinger/restore-drill.sh /secure/path/trainlive-ARCHIVE.dump.age
+```
+Docker is required only on the isolated operator recovery machine, NOT Business Hosting. A pre-upgrade backup must be checked against the historical ledger, not fail merely because migration 060 tables are absent. Record restore elapsed time and reconcile class/participant counts and legacy data against the source. Do not claim formal RPO/RTO until measured. If the release has advanced, use the actual approved baseline, not a hard-coded 015.
+
+Preflight now checks operator/runtime target identity, tolerates legacy MFA columns and requires an authorized TLS socket. PostgreSQL backend pg_stat_ssl is reported separately because managed proxies can terminate TLS; it is not proof of the external client connection. The Neon connector returned backend ssl=false on its own sessions; direct workstation/hPanel TLS still needs actual verification. Candidate/main CI and independent release approval remain mandatory. No production migration, external transfer, account change or hosted deployment was executed in this checkpoint.

@@ -4,7 +4,9 @@
 import assert from 'node:assert/strict';
 import { buildPgClientConfig } from './pg-client.mjs';
 import { validatePublicDomain, runPublicSmoke } from './business-smoke.mjs';
-import { validateBusinessEnv } from './business-preflight.mjs';
+import { validateBusinessEnv, verifiedClientTls } from './business-preflight.mjs';
+import { backupConfig } from './business-backup.mjs';
+import { fileURLToPath } from 'node:url';
 
 // 1. pg-client TLS config tests
 {
@@ -180,4 +182,38 @@ import { validateBusinessEnv } from './business-preflight.mjs';
   assert.ok(badNotify.errors.some(e => /direct \(non-pooled\) endpoint/.test(e)));
 }
 
+// Proxy backend TLS may be false even when the client TLS socket is authorized.
+assert.equal(verifiedClientTls({connection:{stream:{encrypted:true,authorized:true}}},'verify-full'),true);
+assert.equal(verifiedClientTls({connection:{stream:{encrypted:true,authorized:false}}},'verify-full'),false);
+assert.equal(verifiedClientTls({connection:{stream:{encrypted:false,authorized:true}}},'verify-full'),false);
+assert.equal(verifiedClientTls({connection:{stream:{encrypted:true,authorized:true}}},'require'),false);
+assert.equal(verifiedClientTls({},'verify-full'),false);
+{
+  const env={
+    DATABASE_URL_ADMIN:'postgresql://trainlive_owner:fixture@ep-prod.ap-southeast-1.aws.neon.tech/trainlive?sslmode=disable',
+    DATABASE_URL_APP:'postgresql://trainlive_web:fixture@ep-prod.ap-southeast-1.aws.neon.tech/trainlive',
+    TRAINLIVE_JWT_SECRET:'f'.repeat(64),
+    TRAINLIVE_APP_ORIGIN:'https://trainlive.rtiinstitute.id',
+    TRAINLIVE_ADMIN_LOCAL_2FA:'true',
+    TRAINLIVE_DB_SSL:'verify-full',
+    TRAINLIVE_BACKUP_CA_FILE:fileURLToPath(import.meta.url), // file existence only; no external execution
+    TRAINLIVE_BACKUP_AGE_RECIPIENT:'age1'+'q'.repeat(58),
+    TRAINLIVE_BACKUP_OFFSITE_TARGET:'approved:trainlive/backup',
+    TRAINLIVE_BACKUP_DIR:'private-fixture',
+    PGOPTIONS:'-c ssl=off',
+  };
+  assert.equal(validateBusinessEnv(env).ok,true);
+  assert.equal(validateBusinessEnv({...env,DATABASE_URL_APP:env.DATABASE_URL_APP.replace('ep-prod','ep-staging')}).ok,false);
+  assert.equal(validateBusinessEnv({...env,DATABASE_URL_APP:env.DATABASE_URL_APP.replace('trainlive_web','trainlive_owner')}).ok,false);
+  assert.equal(validateBusinessEnv({...env,DATABASE_URL_NOTIFY:env.DATABASE_URL_APP.replace('.tech/','.tech:5433/')}).ok,false);
+  const cfg=backupConfig(env);
+  assert.equal(cfg.pgEnv.PGSSLMODE,'verify-full');
+  assert.equal(cfg.pgEnv.PGOPTIONS,undefined);
+  assert.equal(cfg.safeEnv.DATABASE_URL_ADMIN,undefined);
+  assert.equal(cfg.safeEnv.TRAINLIVE_JWT_SECRET,undefined);
+  assert.equal(cfg.safeEnv.PGPASSWORD,undefined);
+  assert.throws(()=>backupConfig({...env,TRAINLIVE_BACKUP_OFFSITE_TARGET:'C:/backups'}),/offsite/);
+  assert.throws(()=>backupConfig({...env,DATABASE_URL_ADMIN:env.DATABASE_URL_ADMIN.replace('ep-prod','ep-prod-pooler')}),/Direct Neon/);
+  assert.throws(()=>backupConfig({...env,TRAINLIVE_DB_SSL:'require'}),/verify-full/);
+}
 console.log('PASS: Hostinger Business + Neon operator TLS, smoke, and preflight contract tests');
