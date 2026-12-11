@@ -81,7 +81,7 @@ jobs:
           node tools/trainlive/db-setup.mjs status
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/12_enterprise_role_catalog.sql
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -v app_password=trainlive_ci_web_only -f deploy/hostinger/create-runtime-role.sql
-      - name: Upgrade from tracked migration 022 with existing class data
+      - name: Upgrade from tracked migration 015 with historical restore and existing class data
         id: gate_05
         shell: bash
         run: |
@@ -114,13 +114,24 @@ jobs:
           psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -c 'DROP TRIGGER ci_reject_migration ON trainlive_meta.schema_migration; DROP FUNCTION trainlive_meta.ci_reject_migration();'
           node tools/trainlive/db-setup.mjs migrate --through=002
           test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT relrowsecurity FROM pg_class WHERE oid='trainlive.participant'::regclass")" = t
-          node tools/trainlive/db-setup.mjs migrate --through=022
-          test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = 22
+          # Rehearse the actual production baseline (015) with synthetic class data.
+          node tools/trainlive/db-setup.mjs migrate --through=015
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = 15
           node tools/trainlive/seed.mjs
           d="$(TZ=Asia/Makassar date +%F)"
           node tools/trainlive/create-class.mjs "$d" UPGRADE-CI > /tmp/trainlive-upgrade.json
           id="$(jq -r .class_id /tmp/trainlive-upgrade.json)"
           test "$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive.class_session WHERE id='$id'")" = 1
+          umask 077
+          historical="$(mktemp --suffix=.dump)"
+          trap 'rm -f "$historical" "${historical}.sha256" /tmp/trainlive-upgrade.json' EXIT
+          docker run --rm --network host -e DATABASE_URL_ADMIN postgres:16-alpine \
+            sh -c 'pg_dump "$DATABASE_URL_ADMIN" --format=custom' > "$historical"
+          (cd "$(dirname "$historical")" && sha256sum "$(basename "$historical")" > "$(basename "$historical").sha256")
+          TRAINLIVE_RESTORE_EXPECTED_MIGRATION=015 bash deploy/hostinger/restore-drill.sh "$historical"
+          echo "PASS: real PostgreSQL 015 historical archive restored before upgrade"
+          node tools/trainlive/db-setup.mjs migrate --through=022
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c 'SELECT count(*) FROM trainlive_meta.schema_migration')" = 22
           node tools/trainlive/db-setup.mjs migrate
           node tools/trainlive/db-setup.mjs status
           # Require every migration in the checkout, including future additive migrations.
