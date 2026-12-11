@@ -140,6 +140,22 @@ import { fileURLToPath } from 'node:url';
   assert.equal(sameAsAdmin.ok, false);
   assert.ok(sameAsAdmin.errors.some(e => /NEVER equal DATABASE_URL_ADMIN/.test(e)));
 
+  const runtime = {runtimeOnly:true};
+  assert.equal(validateBusinessEnv(validEnv,runtime).ok,true);
+  for (const extra of [
+    {DATABASE_URL_ADMIN:'postgresql://owner:fixture@ep-prod.ap-southeast-1.aws.neon.tech/trainlive'},
+    {TRAINLIVE_APP_DB_PASSWORD:'fixture'},
+    {TRAINLIVE_BACKUP_AGE_IDENTITY:'private-file'},
+    {DATABASE_URL_APP:'postgresql://trainlive_web@ep-prod.ap-southeast-1.aws.neon.tech/trainlive'}
+  ]) assert.equal(validateBusinessEnv({...validEnv,...extra},runtime).ok,false);
+  const oidc = {...validEnv,TRAINLIVE_ADMIN_LOCAL_2FA:'false',
+    TRAINLIVE_OIDC_ISSUER:'https://tenant.auth0.com',
+    TRAINLIVE_OIDC_CLIENT_ID:'fixture-client',TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS:'rtiinstitute.id'};
+  assert.equal(validateBusinessEnv(oidc,runtime).ok,false);
+  assert.equal(validateBusinessEnv({...oidc,TRAINLIVE_OIDC_CLIENT_SECRET:'fixture-secret'},runtime).ok,true);
+  assert.equal(validateBusinessEnv({...oidc,TRAINLIVE_OIDC_ISSUER:'http://issuer.invalid'},runtime).ok,false);
+  assert.equal(validateBusinessEnv({...oidc,TRAINLIVE_OIDC_ISSUER:'https://issuer.invalid',TRAINLIVE_OIDC_ALLOWED_EMAIL_DOMAINS:'not-a-domain'},runtime).ok,false);
+
   const noMfa = validateBusinessEnv({
     ...validEnv,
     TRAINLIVE_ADMIN_LOCAL_2FA: 'false',

@@ -126,3 +126,13 @@ TRAINLIVE_RESTORE_EXPECTED_MIGRATION=015 bash deploy/hostinger/restore-drill.sh 
 Docker is required only on the isolated operator recovery machine, NOT Business Hosting. A pre-upgrade backup must be checked against the historical ledger, not fail merely because migration 060 tables are absent. Record restore elapsed time and reconcile class/participant counts and legacy data against the source. Do not claim formal RPO/RTO until measured. If the release has advanced, use the actual approved baseline, not a hard-coded 015.
 
 Preflight now checks operator/runtime target identity, tolerates legacy MFA columns and requires an authorized TLS socket. PostgreSQL backend pg_stat_ssl is reported separately because managed proxies can terminate TLS; it is not proof of the external client connection. The Neon connector returned backend ssl=false on its own sessions; direct workstation/hPanel TLS still needs actual verification. Candidate/main CI and independent release approval remain mandatory. No production migration, external transfer, account change or hosted deployment was executed in this checkpoint.
+
+
+## V7.9 production setup_required remediation
+Public probe on 2026-12-11 12:08 UTC: production DNS resolved, certificate validation passed, /api/health HTTP 503 with setup_required; proposed staging hostname unresolved. Exact main 6846cf24 CI 48/48 success. The application health response intentionally does not disclose which secret is absent. Do not weaken the readiness check or publish credentials.
+
+On the trusted operator computer, prepare a private file OUTSIDE the repo containing only intended hPanel runtime variables (distinct staging/production files). Do not export owner credentials or private backup keys. From the reviewed checkout, run:
+```powershell
+node --env-file="C:\\secure\\trainlive-runtime.env" tools/trainlive/business-preflight.mjs --check-runtime-env
+```
+Use a fresh shell without conflicting inherited variables; Node gives inherited env precedence over env-file values. This validates runtime configuration offline and never connects to the database. For an approved local Super Admin path, set TRAINLIVE_ADMIN_LOCAL_2FA=true. OIDC-only setup must satisfy actual issuer/client/domain/origin requirements, including client secret for Auth0. The configuration check does not prove real MFA enrollment. After correcting hPanel values, redeploy the approved SHA, verify /api/health, and keep participant access closed until recovery, migration and acceptance gates are met. Do not rotate an existing JWT secret indiscriminately (existing sessions and encrypted TOTP material may be affected). No actual configuration change, production mutation or deployment was performed in this checkpoint.
