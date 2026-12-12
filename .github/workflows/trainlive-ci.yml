@@ -41,6 +41,17 @@ jobs:
         options: >-
           --health-cmd "pg_isready -U trainlive_owner -d trainlive"
           --health-interval 5s --health-timeout 5s --health-retries 15
+      postgres18:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_DB: trainlive
+          POSTGRES_USER: trainlive_owner
+          POSTGRES_PASSWORD: trainlive_ci_only
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U trainlive_owner -d trainlive"
+          --health-interval 5s --health-timeout 5s --health-retries 15
     env:
       DATABASE_URL_ADMIN: postgresql://trainlive_owner:trainlive_ci_only@localhost:5432/trainlive
       DATABASE_URL_APP: postgresql://trainlive_web:trainlive_ci_web_only@localhost:5432/trainlive
@@ -259,6 +270,39 @@ jobs:
           node --experimental-strip-types apps/trainlive/tests/xlsx-export.mjs
           node --experimental-strip-types apps/trainlive/tests/repo-security-audit.mjs
           npm run build --prefix apps/trainlive
+      - name: PostgreSQL 18 fresh migration, RLS, seed and real app readiness
+        shell: bash
+        env:
+          TRAINLIVE_ADMIN_LOCAL_2FA: 'true'
+          NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED: 'false'
+        run: |
+          set -euo pipefail
+          # Both databases are disposable CI service containers. Never use production secrets.
+          export DATABASE_URL_ADMIN="${DATABASE_URL_ADMIN/localhost:5432/localhost:5433}"
+          export DATABASE_URL_APP="${DATABASE_URL_APP/localhost:5432/localhost:5433}"
+          test "$(psql "$DATABASE_URL_ADMIN" -At -c "SHOW server_version_num" | cut -c1-2)" = 18
+          node tools/trainlive/db-setup.mjs migrate
+          node tools/trainlive/db-setup.mjs status
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -v app_password=trainlive_ci_web_only -f deploy/hostinger/create-runtime-role.sql
+          psql "$DATABASE_URL_ADMIN" -v ON_ERROR_STOP=1 -f db/tests/01_rls_isolation.sql
+          node tools/trainlive/seed.mjs
+          node tools/trainlive/seed.mjs
+          node tools/trainlive/seed-rbap.mjs --publish
+          node tools/trainlive/seed-rbap.mjs --publish
+          node tools/trainlive/db-setup.mjs verify
+          psql "$DATABASE_URL_APP" -v ON_ERROR_STOP=1 -f db/tests/05_production_preflight.sql
+          manifest_count="$(find db/migrations -maxdepth 1 -name '[0-9][0-9][0-9]_*.sql' | wc -l)"
+          ledger_count="$(psql "$DATABASE_URL_ADMIN" -At -c "SELECT count(*) FROM trainlive_meta.schema_migration")"
+          test "$manifest_count" -eq "$ledger_count"
+          node apps/trainlive/node_modules/next/dist/bin/next start apps/trainlive -p 3360 > /tmp/trainlive-pg18.log 2>&1 &
+          pid=$!
+          trap 'kill "$pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 60); do
+            if curl --max-time 5 -fsS http://localhost:3360/api/health > /tmp/trainlive-pg18-health.json; then break; fi
+            sleep 1
+          done
+          jq -e '.service=="trainlive" and .status=="ready" and .ready==true' /tmp/trainlive-pg18-health.json
+          echo "PASS: PostgreSQL 18 ledger ${ledger_count}/${manifest_count}, restricted RLS, immutable seed and actual application HTTP readiness"
       - name: Admin login page is served without a class ID
         id: gate_24
         run: |
