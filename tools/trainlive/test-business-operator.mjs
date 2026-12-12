@@ -222,6 +222,12 @@ assert.equal(verifiedClientTls({},'verify-full'),false);
   assert.equal(validateBusinessEnv({...env,DATABASE_URL_APP:env.DATABASE_URL_APP.replace('ep-prod','ep-staging')}).ok,false);
   assert.equal(validateBusinessEnv({...env,DATABASE_URL_APP:env.DATABASE_URL_APP.replace('trainlive_web','trainlive_owner')}).ok,false);
   assert.equal(validateBusinessEnv({...env,DATABASE_URL_NOTIFY:env.DATABASE_URL_APP.replace('.tech/','.tech:5433/')}).ok,false);
+  // Shape validation accepts both native recipient types; encryption itself
+  // rejects an invalid key checksum before any offsite transfer.
+  const pqRecipient='age1pq1'+'q'.repeat(1952);
+  assert.equal(backupConfig({...env,TRAINLIVE_BACKUP_AGE_RECIPIENT:pqRecipient}).recipient,pqRecipient);
+  for (const bad of ['age1pq1q','age1pq1'+'q'.repeat(4097),'AGE-SECRET-KEY-PQ-1fixture',pqRecipient+'\n'+env.TRAINLIVE_BACKUP_AGE_RECIPIENT])
+    assert.throws(()=>backupConfig({...env,TRAINLIVE_BACKUP_AGE_RECIPIENT:bad}),/Valid native age public recipient/);
   const cfg=backupConfig(env);
   assert.equal(cfg.pgEnv.PGSSLMODE,'verify-full');
   assert.equal(cfg.pgEnv.PGOPTIONS,undefined);

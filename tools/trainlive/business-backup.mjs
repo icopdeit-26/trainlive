@@ -21,7 +21,12 @@ export function backupConfig(env=process.env) {
   const ca=env.TRAINLIVE_BACKUP_CA_FILE;
   if (!ca || !fs.statSync(ca).isFile()) throw Error('Readable trusted CA bundle file required');
   const recipient=env.TRAINLIVE_BACKUP_AGE_RECIPIENT||'';
-  if (!/^age1[a-z0-9]{58}$/.test(recipient)) throw Error('Valid age public recipient required');
+  // age 1.4 defaults to native hybrid ML-KEM-768 + X25519 recipients.
+  // Restrict to single native public recipients; age itself verifies the
+  // checksum and key encoding when encrypting, before any upload.
+  const classicRecipient = /^age1[a-z0-9]{58}$/.test(recipient);
+  const postQuantumRecipient = /^age1pq1[023456789acdefghjklmnpqrstuvwxyz]{100,4096}$/.test(recipient);
+  if (!classicRecipient && !postQuantumRecipient) throw Error('Valid native age public recipient required');
   const remote=env.TRAINLIVE_BACKUP_OFFSITE_TARGET||'';
   if (!/^[a-zA-Z0-9][a-zA-Z0-9_-]*:[a-zA-Z0-9_./-]+$/.test(remote) || /^[a-zA-Z]:\//.test(remote) ||
       remote.includes('..') || remote.endsWith(':'))
