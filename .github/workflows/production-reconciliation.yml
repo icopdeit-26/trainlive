@@ -48,7 +48,7 @@ jobs:
                elif ($checks | length) == 0 then "HOLD_NO_CHECKS"
                elif any($checks[]; if .__typename == "StatusContext" then .state != "SUCCESS" else .status != "COMPLETED" or .conclusion != "SUCCESS" end) then "HOLD_CHECKS"
                else "CANDIDATE_MANUAL_VERIFICATION" end) as $decision |
-              "| #\(.number) | \`\(.headRefOid)\` | \(.baseRefName) | \(.reviewDecision // "NONE") | \(.mergeStateStatus) | \($checks | length) | \($decision) |"
+              "| #\(.number) | `\(.headRefOid)` | \(.baseRefName) | \(.reviewDecision // "NONE") | \(.mergeStateStatus) | \($checks | length) | \($decision) |"
             ' "$RUNNER_TEMP/trainlive-prs.json"
             echo ''
             echo 'Candidate status is not production acceptance: independently verify required checks, branch protection, review validity, deployment SHA and hosted database acceptance before merging.'
