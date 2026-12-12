@@ -1,0 +1,54 @@
+name: TrainLive production reconciliation
+on:
+  schedule:
+    - cron: '3,13,23,33,43,53 * * * *'
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/trainlive-production-reconciliation.yml'
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  actions: read
+
+concurrency:
+  group: trainlive-production-reconciliation
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Reconcile main and pull-request gate evidence
+        shell: bash
+        run: |
+          set -euo pipefail
+          main_sha=$(gh api "repos/$REPO/branches/main" --jq .commit.sha)
+          prs=$(gh pr list --repo "$REPO" --state open --base main --limit 100 --json number,headRefOid,isDraft,mergeStateStatus,reviewDecision)
+          {
+            echo '## TrainLive production reconciliation'
+            printf 'Main SHA: `%s`\n\n' "$main_sha"
+            echo '### Main integration runs (exact SHA)'
+            gh api "repos/$REPO/actions/workflows/trainlive-ci.yml/runs?head_sha=$main_sha&per_page=10" --jq '.workflow_runs[] | [.status, (.conclusion // "pending"), .html_url] | @tsv'
+            echo
+            echo '| PR | Head SHA | Draft | Merge state | Review | Integration |'
+            echo '|---|---|---|---|---|---|'
+            while IFS= read -r pr; do
+              number=$(jq -r .number <<< "$pr")
+              sha=$(jq -r .headRefOid <<< "$pr")
+              draft=$(jq -r .isDraft <<< "$pr")
+              state=$(jq -r .mergeStateStatus <<< "$pr")
+              review=$(jq -r '.reviewDecision // "" | if . == "" then "UNVERIFIED" else . end' <<< "$pr")
+              integration=$(gh api "repos/$REPO/actions/workflows/trainlive-ci.yml/runs?event=pull_request&head_sha=$sha&per_page=10" --jq 'if (.workflow_runs | length) == 0 then "NO EVIDENCE" else (.workflow_runs[0] | if .status == "completed" then (.conclusion // "unknown") else .status end) end')
+              printf '| #%s | `%s` | %s | %s | %s | %s |\n' "$number" "$sha" "$draft" "$state" "$review" "$integration"
+            done < <(jq -c '.[]' <<< "$prs")
+            echo
+            echo 'Read-only reconciliation: no merge, deployment, database change or release certification is performed.'
+            echo 'Independent review, branch protection and hosted production acceptance remain mandatory.'
+          } >> "$GITHUB_STEP_SUMMARY"
