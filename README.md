@@ -1,9 +1,9 @@
-# TrainLive — Hostinger self-hosted
+# TrainLive — Hostinger Business
 
 Canonical repository: https://github.com/icopdeit-26/trainlive (main).
-Production target: https://trainlive.rtiinstitute.id (Hostinger KVM VPS only; live status must be verified).
+The production target is https://trainlive.rtiinstitute.id on Hostinger Business Node.js hosting with Neon PostgreSQL 16, subject to the release gates below.
 
-Use [Hostinger deployment runbook](deploy/hostinger/README.md) for Docker Compose, private PostgreSQL 16, Caddy HTTPS, local administrator password + TOTP 2FA, migrations, backups and release checks. No external database or identity provider is required for standalone administrator authentication. External OIDC remains optional for staff workflows that require it.
+Use the [Business + Neon runbook](deploy/hostinger/BUSINESS-NEON-RUNBOOK.md) for hPanel, restricted PostgreSQL access, administrator TOTP and release procedures. The [VPS runbook](deploy/hostinger/README.md) covers the separate Docker Compose profile.
 
 ## Source layout
 
@@ -85,7 +85,7 @@ See AGENTS.md for how ChatGPT-driven changes are committed to GitHub and verifie
 
 ## Production release gates
 
-Run CI, Hostinger preflight, guarded bootstrap (new DB only) or upgrade (existing DB), public health, administrator TOTP, participant UAT, class isolation and backup/restore. WebSocket and 600-user capacity remain unverified. Do not open participant registration before acceptance.
+Before opening participant access, verify exact-commit CI, actual Business staging, encrypted offsite recovery, the performance gate, public HTTPS and readiness, real administrator TOTP, and class isolation.
 
 ## Enterprise governance, architecture and testing deliverables
 

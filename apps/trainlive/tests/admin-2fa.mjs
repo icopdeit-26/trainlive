@@ -23,10 +23,10 @@ process.env.TRAINLIVE_JWT_SECRET = '0123456789abcdef0123456789abcdef0123456789ab
 // 1. Password hashing & verification (scrypt)
 const pwHash = hashPassword('RtiAdmin!2026#Secure');
 assert.ok(pwHash.startsWith('scrypt$16384$8$1$'), 'scrypt format expected');
-assert.equal(verifyPassword('RtiAdmin!2026#Secure', pwHash), true, 'valid password must pass');
-assert.equal(verifyPassword('wrong-password', pwHash), false, 'wrong password must fail');
+assert.equal(await verifyPassword('RtiAdmin!2026#Secure', pwHash), true, 'valid password must pass');
+assert.equal(await verifyPassword('wrong-password', pwHash), false, 'wrong password must fail');
 const tamperedHash = pwHash.slice(0, -2) + (pwHash.endsWith('00') ? 'ff' : '00');
-assert.equal(verifyPassword('RtiAdmin!2026#Secure', tamperedHash), false, 'tampered hash must fail');
+assert.equal(await verifyPassword('RtiAdmin!2026#Secure', tamperedHash), false, 'tampered hash must fail');
 
 // 2. RFC 4648 Base32 round-trip + known vector
 const rfcSecretRaw = Buffer.from('12345678901234567890', 'ascii');

@@ -17,6 +17,10 @@ import {
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 
+// Leave worker threads available for other requests during password verification.
+const MAX_ACTIVE_LOGINS = 2;
+let activeLogins = 0;
+
 const loginSchema = z.object({
   email: z.string().trim().toLowerCase().email().max(254),
   password: z.string().min(1).max(200)
@@ -67,6 +71,13 @@ export async function POST(req: NextRequest) {
   const secure = isSecureRequest(req);
   const cookieName = admin2FACookieName(secure);
 
+  if (activeLogins >= MAX_ACTIVE_LOGINS) {
+    return NextResponse.json(
+      { error: 'Layanan login sedang sibuk. Silakan coba lagi.' },
+      { status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': '2' } }
+    );
+  }
+  activeLogins += 1;
   try {
     const admin = await transaction(null, async db => {
       const res = await db.query<AdminRow>(
@@ -77,7 +88,7 @@ export async function POST(req: NextRequest) {
     });
 
     if (!admin) {
-      verifyPassword(password, DUMMY_HASH);
+      await verifyPassword(password, DUMMY_HASH);
       return NextResponse.json(
         { error: 'Email atau kata sandi administrator tidak valid.' },
         { status: 401, headers: { 'Cache-Control': 'no-store' } }
@@ -91,7 +102,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!verifyPassword(password, admin.password_hash)) {
+    if (!(await verifyPassword(password, admin.password_hash))) {
       await transaction(null, async db => {
         await db.query('SELECT trainlive.record_admin_2fa_failure($1,$2,$3)', [
           admin.staff_id,
@@ -171,5 +182,7 @@ export async function POST(req: NextRequest) {
       { error: 'Layanan login administrator sedang tidak tersedia. Pastikan migrasi 2FA dan basis data aktif.' },
       { status: 503, headers: { 'Cache-Control': 'no-store' } }
     );
+  } finally {
+    activeLogins -= 1;
   }
 }

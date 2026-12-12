@@ -3,6 +3,7 @@ import {
   createDecipheriv,
   createHmac,
   randomBytes,
+  scrypt,
   scryptSync,
   timingSafeEqual
 } from 'node:crypto';
@@ -65,7 +66,7 @@ export function hashPassword(plain: string): string {
   return `scrypt$${N}$${r}$${p}$${salt.toString('hex')}$${derived.toString('hex')}`;
 }
 
-export function verifyPassword(plain: string, stored: string): boolean {
+export async function verifyPassword(plain: string, stored: string): Promise<boolean> {
   if (!plain || !stored) return false;
   const parts = stored.split('$');
   if (parts.length !== 6 || parts[0] !== 'scrypt') return false;
@@ -79,7 +80,12 @@ export function verifyPassword(plain: string, stored: string): boolean {
     const salt = Buffer.from(parts[4], 'hex');
     const expected = Buffer.from(parts[5], 'hex');
     if (salt.length < 16 || expected.length !== 64) return false;
-    const actual = scryptSync(plain, salt, 64, { N, r, p });
+    const actual = await new Promise<Buffer>((resolve, reject) => {
+      scrypt(plain, salt, 64, { N, r, p }, (error, key) => {
+        if (error) reject(error);
+        else resolve(key);
+      });
+    });
     return actual.length === expected.length && timingSafeEqual(actual, expected);
   } catch {
     return false;

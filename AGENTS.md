@@ -27,6 +27,6 @@
 ## Production deployment target — Hostinger only
 - Production URL: https://trainlive.rtiinstitute.id/
 - Git source: `icopdeit-26/trainlive`, branch `main`.
-- Deploy on Hostinger KVM VPS using `deploy/hostinger/compose.yaml`, PostgreSQL 16, Caddy and local administrator TOTP 2FA. External OIDC is optional, not required.
-- First installation uses bootstrap.sh; existing databases use upgrade.sh after backup. Never wipe persistent volumes.
-- Verify GitHub CI, public HTTPS, `/api/health` ready:true, administrator MFA and class isolation before opening participant access. Do not claim live deployment without VPS evidence.
+- Production target is Hostinger Business Node.js Web App with managed HTTPS, Neon PostgreSQL 16 over verified TLS and local Super Admin TOTP. Use `deploy/hostinger/BUSINESS-NEON-RUNBOOK.md`. Ordinary facilitator access requires OIDC MFA.
+- Migrate existing data from a trusted operator system after a verified encrypted offsite backup and isolated restore rehearsal. Provision only restricted runtime credentials in hPanel.
+- Require GitHub CI, hosted staging acceptance including the performance gate, public HTTPS, `/api/health` ready:true, real administrator MFA and class isolation before opening participant access. Report live status from hosted evidence.

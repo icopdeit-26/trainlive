@@ -8,11 +8,14 @@ script_dir="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 if [[ "${1:-}" == "--domain" && "$#" -eq 2 ]]; then
  domain="$2"
  lms_enabled=false
+ local_totp=true
 elif [[ "$#" -eq 0 ]]; then
  env_file="${TRAINLIVE_HOSTINGER_ENV:-$script_dir/hostinger.env}"
  [[ -f "$env_file" ]] || { echo "NO-GO: private hostinger.env not found" >&2; exit 1; }
  domain="$(sed -n 's/^TRAINLIVE_DOMAIN=//p' "$env_file" | tail -n 1 | tr -d '\r')"
  lms_enabled="$(sed -n 's/^NEXT_PUBLIC_TRAINLIVE_LMS_ENABLED=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+ local_totp="$(sed -n 's/^TRAINLIVE_ADMIN_LOCAL_2FA=//p' "$env_file" | tail -n 1 | tr -d '\r')"
+ local_totp="${local_totp:-true}"
 else
  echo "Usage: smoke.sh [--domain approved-public-domain]" >&2; exit 1
 fi
@@ -61,6 +64,13 @@ admin_code="$(curl --silent --show-error --max-time 20 --output "$tmp/admin" \
 grep -q 'Login Administrator' "$tmp/admin" ||
  { echo "NO-GO: /admin/login did not render expected TrainLive administrator page" >&2; exit 1; }
 
+if [[ "$local_totp" == true ]]; then
+ grep -q 'data-auth-mode="local-totp"' "$tmp/admin" &&
+ grep -q 'id="admin-email"' "$tmp/admin" &&
+ grep -q 'id="admin-password"' "$tmp/admin" ||
+  { echo "NO-GO: local TOTP login form is unavailable" >&2; exit 1; }
+fi
+
 # Public certificate status lookup page must render without PII leakage.
 verify_code="$(curl --silent --show-error --max-time 20 --output "$tmp/verify" \
  --write-out '%{http_code}' "$base/verify-certificate")" ||
@@ -71,9 +81,13 @@ grep -q 'Verifikasi Sertifikat' "$tmp/verify" ||
 
 # Verify default-OFF LMS gate unless explicitly enabled.
 if [[ "$lms_enabled" != "true" ]]; then
- lms_code="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$base/lms")" ||
-  { echo "NO-GO: /lms check failed" >&2; exit 1; }
- [[ "$lms_code" == 404 ]] || { echo "NO-GO: LMS route expected 404 when disabled, got HTTP $lms_code" >&2; exit 1; }
+ probe_class=00000000-0000-0000-0000-000000000000
+ for path in "/host/$probe_class/lms" "/class/$probe_class/learn" \
+             "/api/class/$probe_class/lms" "/api/class/$probe_class/learn"; do
+  lms_code="$(curl --silent --show-error --max-time 20 --output /dev/null --write-out '%{http_code}' "$base$path")" ||
+   { echo "NO-GO: $path check failed" >&2; exit 1; }
+  [[ "$lms_code" == 404 ]] || { echo "NO-GO: expected 404 at $path, got $lms_code" >&2; exit 1; }
+ done
 fi
 
 # Deep runtime health (DB role, RLS, migrations, seed and IdP configuration).
