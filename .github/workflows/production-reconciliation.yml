@@ -1,0 +1,58 @@
+name: TrainLive production reconciliation
+
+on:
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+
+concurrency:
+  group: trainlive-production-reconciliation
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Reconcile open pull requests against production branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh pr list --repo "$GH_REPO" --state open --limit 100 \
+            --json number,headRefOid,baseRefName,isDraft,mergeStateStatus,reviewDecision,statusCheckRollup \
+            > "$RUNNER_TEMP/trainlive-prs.json"
+
+          {
+            echo '## TrainLive production reconciliation'
+            echo ''
+            echo 'Read-only evidence. No merge, review approval, or production deployment is performed by this job.'
+            echo ''
+            echo '| PR | Exact HEAD | Base | Review | Merge state | Check runs | Decision |'
+            echo '|---|---|---|---|---|---|---|'
+            jq -r '
+              .[] |
+              (.statusCheckRollup // []) as $checks |
+              (if .isDraft then "HOLD_DRAFT"
+               elif .baseRefName != "main" then "HOLD_BASE"
+               elif .reviewDecision != "APPROVED" then "HOLD_REVIEW"
+               elif .mergeStateStatus != "CLEAN" then "HOLD_MERGE_STATE"
+               elif ($checks | length) == 0 then "HOLD_NO_CHECKS"
+               elif any($checks[]; if .__typename == "StatusContext" then .state != "SUCCESS" else .status != "COMPLETED" or .conclusion != "SUCCESS" end) then "HOLD_CHECKS"
+               else "CANDIDATE_MANUAL_VERIFICATION" end) as $decision |
+              "| #\(.number) | \`\(.headRefOid)\` | \(.baseRefName) | \(.reviewDecision // "NONE") | \(.mergeStateStatus) | \($checks | length) | \($decision) |"
+            ' "$RUNNER_TEMP/trainlive-prs.json"
+            echo ''
+            echo 'Candidate status is not production acceptance: independently verify required checks, branch protection, review validity, deployment SHA and hosted database acceptance before merging.'
+            if [ "$(jq length "$RUNNER_TEMP/trainlive-prs.json")" -ge 100 ]; then
+              echo 'WARNING: result limit reached; additional PRs may exist.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
