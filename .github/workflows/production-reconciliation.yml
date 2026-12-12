@@ -4,6 +4,9 @@ on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/production-reconciliation.yml'
 
 permissions:
   contents: read
@@ -12,7 +15,7 @@ permissions:
   statuses: read
 
 concurrency:
-  group: trainlive-production-reconciliation
+  group: trainlive-production-reconciliation-${{ github.event_name == 'pull_request' && github.ref || 'scheduled' }}
   cancel-in-progress: false
 
 jobs:
@@ -23,7 +26,41 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
+      - name: Verify decision logic against synthetic PR states
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/reconcile.jq" <<'JQ'
+          .[] |
+          (.statusCheckRollup // []) as $checks |
+          (if .isDraft then "HOLD_DRAFT"
+           elif .baseRefName != "main" then "HOLD_BASE"
+           elif .reviewDecision != "APPROVED" then "HOLD_REVIEW"
+           elif .mergeStateStatus != "CLEAN" then "HOLD_MERGE_STATE"
+           elif ($checks | length) == 0 then "HOLD_NO_CHECKS"
+           elif any($checks[]; if .__typename == "StatusContext" then .state != "SUCCESS" else .status != "COMPLETED" or .conclusion != "SUCCESS" end) then "HOLD_CHECKS"
+           else "CANDIDATE_MANUAL_VERIFICATION" end) as $decision |
+          "| #\(.number) | `\(.headRefOid)` | \(.baseRefName) | \(.reviewDecision // "NONE") | \(.mergeStateStatus) | \($checks | length) | \($decision) |"
+          JQ
+          jq -n '
+            {number:1,headRefOid:"abc123",baseRefName:"main",isDraft:false,
+              mergeStateStatus:"CLEAN",reviewDecision:"APPROVED",
+              statusCheckRollup:[{__typename:"CheckRun",status:"COMPLETED",conclusion:"SUCCESS"}]} as $p |
+            [$p, ($p | .number=2 | .isDraft=true),
+              ($p | .number=3 | .baseRefName="staging"),
+              ($p | .number=4 | .reviewDecision=null),
+              ($p | .number=5 | .mergeStateStatus="DIRTY"),
+              ($p | .number=6 | .statusCheckRollup=[]),
+              ($p | .number=7 | .statusCheckRollup[0].status="IN_PROGRESS"),
+              ($p | .number=8 | .statusCheckRollup=[{__typename:"StatusContext",state:"FAILURE"}]),
+              ($p | .number=9 | .statusCheckRollup=[{__typename:"StatusContext",state:"SUCCESS"}])]
+          ' > "$RUNNER_TEMP/reconcile-fixture.json"
+          jq -r -f "$RUNNER_TEMP/reconcile.jq" "$RUNNER_TEMP/reconcile-fixture.json" |
+            awk -F'|' '{gsub(/^[ ]+|[ ]+$/, "", $8); print $8}' > "$RUNNER_TEMP/reconcile-actual.txt"
+          printf '%s\n' CANDIDATE_MANUAL_VERIFICATION HOLD_DRAFT HOLD_BASE HOLD_REVIEW HOLD_MERGE_STATE HOLD_NO_CHECKS HOLD_CHECKS HOLD_CHECKS CANDIDATE_MANUAL_VERIFICATION > "$RUNNER_TEMP/reconcile-expected.txt"
+          diff -u "$RUNNER_TEMP/reconcile-expected.txt" "$RUNNER_TEMP/reconcile-actual.txt"
       - name: Reconcile open pull requests against production branch
+        if: github.event_name != 'pull_request'
         shell: bash
         run: |
           set -euo pipefail
@@ -38,18 +75,7 @@ jobs:
             echo ''
             echo '| PR | Exact HEAD | Base | Review | Merge state | Check runs | Decision |'
             echo '|---|---|---|---|---|---|---|'
-            jq -r '
-              .[] |
-              (.statusCheckRollup // []) as $checks |
-              (if .isDraft then "HOLD_DRAFT"
-               elif .baseRefName != "main" then "HOLD_BASE"
-               elif .reviewDecision != "APPROVED" then "HOLD_REVIEW"
-               elif .mergeStateStatus != "CLEAN" then "HOLD_MERGE_STATE"
-               elif ($checks | length) == 0 then "HOLD_NO_CHECKS"
-               elif any($checks[]; if .__typename == "StatusContext" then .state != "SUCCESS" else .status != "COMPLETED" or .conclusion != "SUCCESS" end) then "HOLD_CHECKS"
-               else "CANDIDATE_MANUAL_VERIFICATION" end) as $decision |
-              "| #\(.number) | `\(.headRefOid)` | \(.baseRefName) | \(.reviewDecision // "NONE") | \(.mergeStateStatus) | \($checks | length) | \($decision) |"
-            ' "$RUNNER_TEMP/trainlive-prs.json"
+            jq -r -f "$RUNNER_TEMP/reconcile.jq" "$RUNNER_TEMP/trainlive-prs.json"
             echo ''
             echo 'Candidate status is not production acceptance: independently verify required checks, branch protection, review validity, deployment SHA and hosted database acceptance before merging.'
             if [ "$(jq length "$RUNNER_TEMP/trainlive-prs.json")" -ge 100 ]; then
