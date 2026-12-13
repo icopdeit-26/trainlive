@@ -13,6 +13,7 @@ permissions:
   pull-requests: read
   checks: read
   statuses: read
+  actions: read
 
 concurrency:
   group: trainlive-production-reconciliation-${{ github.event_name == 'pull_request' && github.ref || 'scheduled' }}
@@ -70,6 +71,11 @@ jobs:
 
           {
             echo '## TrainLive production reconciliation'
+            echo ''
+            main_sha=$(gh api "repos/$GH_REPO/branches/main" --jq .commit.sha)
+            printf 'Main SHA: `%s`\n\n' "$main_sha"
+            echo '### Main integration runs (exact SHA)'
+            gh api "repos/$GH_REPO/actions/workflows/trainlive-ci.yml/runs?head_sha=$main_sha&per_page=10" --jq '.workflow_runs[] | [.status, (.conclusion // "pending"), .html_url] | @tsv'
             echo ''
             echo 'Read-only evidence. No merge, review approval, or production deployment is performed by this job.'
             echo ''

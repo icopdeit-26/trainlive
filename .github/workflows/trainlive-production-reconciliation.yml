@@ -1,7 +1,5 @@
-name: TrainLive production reconciliation
+name: TrainLive manual integration evidence
 on:
-  schedule:
-    - cron: '3,13,23,33,43,53 * * * *'
   workflow_dispatch:
   pull_request:
     paths:
