@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Trusted operator only. PostgreSQL 16 + age + rclone installed locally.
+// Trusted operator only. Matching PostgreSQL 16 or 18 client + age + rclone installed locally.
 // Native backup streams pg_dump directly into age, never writes plaintext.
 // Requires a preconfigured approved offsite remote and explicit CA bundle.
 // No password, connection URI, backup data or child stderr is printed.
@@ -11,6 +11,8 @@ import {spawn} from 'node:child_process';
 import {pipeline} from 'node:stream/promises';
 
 export function backupConfig(env=process.env) {
+  const major=env.TRAINLIVE_BACKUP_PG_MAJOR??'16';
+  if(!['16','18'].includes(major))throw Error('Select PostgreSQL 16 or 18 backup major');
   let url;
   try {url=new URL(env.DATABASE_URL_ADMIN||'');} catch {throw Error('Valid private DATABASE_URL_ADMIN required');}
   if (!['postgres:','postgresql:'].includes(url.protocol) ||
@@ -38,7 +40,7 @@ export function backupConfig(env=process.env) {
   const pgEnv={...safeEnv,PGHOST:url.hostname,PGPORT:url.port||'5432',PGDATABASE:decodeURIComponent(url.pathname.slice(1)),
     PGUSER:decodeURIComponent(url.username),PGPASSWORD:decodeURIComponent(url.password),PGSSLMODE:'verify-full',
     PGSSLROOTCERT:resolve(ca),PGCONNECT_TIMEOUT:'15'};
-  return {dir,recipient,remote:remote.replace(/\/$/,''),safeEnv,pgEnv};
+  return {major,dir,recipient,remote:remote.replace(/\/$/,''),safeEnv,pgEnv};
 }
 function child(bin,args,env,stdio=['ignore','ignore','ignore']){
   const p=spawn(bin,args,{env,stdio,windowsHide:true,shell:false});
@@ -64,11 +66,16 @@ export async function backup(env=process.env){
   const dest=join(c.dir,name);
   let dump,enc;
   try{
-    // PostgreSQL 16 is required so archives can be restored using the PG16 drill.
+    // Match the actual approved database major and the isolated restore image.
     const version=child('pg_dump',['--version'],c.safeEnv,['ignore','pipe','ignore']);
     let output='';version.p.stdout.on('data',x=>{output+=x.toString();});
     await version.done;
-    if(!/pg_dump \(PostgreSQL\) 16\./.test(output))throw Error('Install PostgreSQL 16 pg_dump');
+    if(!output.includes('pg_dump (PostgreSQL) '+c.major+'.'))throw Error('Install PostgreSQL '+c.major+' pg_dump');
+    const probe=child('psql',['--no-password','-X','-At','-v','ON_ERROR_STOP=1','-c','SHOW server_version_num'],c.pgEnv,['ignore','pipe','ignore']);
+    let server='';probe.p.stdout.on('data',x=>{server+=x.toString();});
+    await probe.done;
+    if(!/^\d{6}$/.test(server.trim())||Math.floor(Number(server.trim())/10000)!==Number(c.major))
+      throw Error('Backup server major does not match approved client major');
     dump=child('pg_dump',['--format=custom','--no-password'],c.pgEnv,['ignore','pipe','ignore']);
     enc=child('age',['--encrypt','-r',c.recipient,'-o',encrypted],c.safeEnv,['pipe','ignore','ignore']);
     await Promise.all([pipeline(dump.p.stdout,enc.p.stdin),dump.done,enc.done]);
@@ -83,7 +90,7 @@ export async function backup(env=process.env){
        fs.readFileSync(download+'.sha256','utf8')!==sha+'  '+name+'\n')
       throw Error('Offsite archive or checksum manifest mismatch');
     fs.renameSync(encrypted,dest);fs.renameSync(checksum,dest+'.sha256');
-    return {status:'encrypted_offsite_verified',archive:basename(dest),sha256:sha,restoreVerified:false};
+    return {status:'encrypted_offsite_verified',archive:basename(dest),sha256:sha,restoreVerified:false,postgresMajor:Number(c.major)};
   }finally{
     if(dump?.p.exitCode===null)dump.p.kill();
     if(enc?.p.exitCode===null)enc.p.kill();

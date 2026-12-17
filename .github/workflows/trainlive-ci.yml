@@ -288,6 +288,17 @@ jobs:
             sleep 1
           done
           jq -e '.service=="trainlive" and .status=="ready" and .ready==true' /tmp/trainlive-pg18-health.json
+          # Matching-major recovery proof using only disposable PG18 CI data.
+          pg18_dump="$(mktemp --suffix=.dump)"
+          chmod 600 "$pg18_dump"
+          if ! docker run --rm --network host -e DATABASE_URL_ADMIN postgres:18-alpine \
+            sh -c 'pg_dump "$DATABASE_URL_ADMIN" --format=custom' > "$pg18_dump"; then
+            rm -f "$pg18_dump"; exit 1
+          fi
+          if ! TRAINLIVE_BACKUP_PG_MAJOR=18 bash deploy/hostinger/restore-drill.sh "$pg18_dump"; then
+            rm -f "$pg18_dump"; exit 1
+          fi
+          rm -f "$pg18_dump"
           echo "PASS: PostgreSQL 18 ledger ${ledger_count}/${manifest_count}, restricted RLS, immutable seed and actual application HTTP readiness"
       - name: Admin login page is served without a class ID
         id: gate_24
