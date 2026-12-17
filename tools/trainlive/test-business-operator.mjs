@@ -228,6 +228,10 @@ assert.equal(verifiedClientTls({},'verify-full'),false);
   assert.equal(backupConfig({...env,TRAINLIVE_BACKUP_AGE_RECIPIENT:pqRecipient}).recipient,pqRecipient);
   for (const bad of ['age1pq1q','age1pq1'+'q'.repeat(4097),'AGE-SECRET-KEY-PQ-1fixture',pqRecipient+'\n'+env.TRAINLIVE_BACKUP_AGE_RECIPIENT])
     assert.throws(()=>backupConfig({...env,TRAINLIVE_BACKUP_AGE_RECIPIENT:bad}),/Valid native age public recipient/);
+  assert.equal(backupConfig(env).major,'16');
+  assert.equal(backupConfig({...env,TRAINLIVE_BACKUP_PG_MAJOR:'18'}).major,'18');
+  for(const major of ['','17','19','18-alpine','18;echo unsafe'])
+    assert.throws(()=>backupConfig({...env,TRAINLIVE_BACKUP_PG_MAJOR:major}),/Select PostgreSQL 16 or 18/);
   const cfg=backupConfig(env);
   assert.equal(cfg.pgEnv.PGSSLMODE,'verify-full');
   assert.equal(cfg.pgEnv.PGOPTIONS,undefined);
