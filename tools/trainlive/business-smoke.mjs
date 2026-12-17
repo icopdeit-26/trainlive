@@ -47,8 +47,11 @@ async function fetchWithTimeout(fetchImpl, url, options = {}, timeoutMs = 20000)
   }
 }
 
-export async function runPublicSmoke(rawDomain, { lmsEnabled = false, fetchImpl = globalThis.fetch, timeoutMs = 20000 } = {}) {
+export async function runPublicSmoke(rawDomain, { lmsEnabled = false, expectedReleaseSha, fetchImpl = globalThis.fetch, timeoutMs = 20000 } = {}) {
   const domain = validatePublicDomain(rawDomain);
+  if (expectedReleaseSha !== undefined && !/^[0-9a-f]{40}$/.test(expectedReleaseSha)) {
+    throw new Error('NO-GO: expected release must be a full lowercase Git SHA');
+  }
   const base = `https://${domain}`;
   const results = [];
 
@@ -142,40 +145,49 @@ export async function runPublicSmoke(rawDomain, { lmsEnabled = false, fetchImpl 
   }
   results.push({ check: 'api_health', ok: true, detail: '200 ready:true no-store' });
 
+  if (expectedReleaseSha !== undefined) {
+    const observed = healthRes.headers.get('x-trainlive-build-sha');
+    if (observed !== expectedReleaseSha) throw new Error('NO-GO: deployed build SHA missing or differs from approved release');
+    results.push({check:'release_sha', ok:true, detail:observed});
+  }
   return { ok: true, base, results };
 }
 
 function parseCliArgs(argv) {
   let domain = '';
   let lmsEnabled = false;
+  let expectedReleaseSha;
   for (let i = 0; i < argv.length; i++) {
     if (argv[i] === '--domain' && argv[i + 1]) {
       domain = argv[++i];
     } else if (argv[i].startsWith('--domain=')) {
       domain = argv[i].slice('--domain='.length);
+    } else if (argv[i] === '--expect-release' && argv[i + 1]) {
+      expectedReleaseSha = argv[++i];
     } else if (argv[i] === '--expect-lms=true') {
       lmsEnabled = true;
     } else if (argv[i] === '--expect-lms=false') {
       lmsEnabled = false;
     } else {
-      throw new Error('Usage: node tools/trainlive/business-smoke.mjs --domain approved-public-domain [--expect-lms=false]');
+      throw new Error('Usage: node tools/trainlive/business-smoke.mjs --domain approved-public-domain [--expect-lms=false] [--expect-release FULL_SHA]');
     }
   }
   if (!domain) {
-    throw new Error('Usage: node tools/trainlive/business-smoke.mjs --domain approved-public-domain [--expect-lms=false]');
+    throw new Error('Usage: node tools/trainlive/business-smoke.mjs --domain approved-public-domain [--expect-lms=false] [--expect-release FULL_SHA]');
   }
-  return { domain, lmsEnabled };
+  return { domain, lmsEnabled, expectedReleaseSha };
 }
 
 const isMain = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1];
 if (isMain) {
   try {
-    const { domain, lmsEnabled } = parseCliArgs(process.argv.slice(2));
-    const out = await runPublicSmoke(domain, { lmsEnabled });
+    const { domain, lmsEnabled, expectedReleaseSha } = parseCliArgs(process.argv.slice(2));
+    const out = await runPublicSmoke(domain, { lmsEnabled, expectedReleaseSha });
     for (const r of out.results) {
       console.info(`  [PASS] ${r.check}: ${r.detail}`);
     }
     console.info(`PASS: TrainLive HTTPS redirect, TLS, frontend, /admin/login, /verify-certificate, security headers and technical health at ${out.base}`);
+    if (expectedReleaseSha === undefined) console.info('Release SHA was not verified; technical smoke only.');
     console.info('Next: verify real MFA admin login/logout, class isolation, backup/restore evidence and owner approval before opening participant access.');
   } catch (err) {
     console.error(err.message);
