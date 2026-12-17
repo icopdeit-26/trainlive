@@ -46,7 +46,7 @@ import { fileURLToPath } from 'node:url';
   assert.throws(() => validatePublicDomain('trainlive.example.com'), /invalid public hostname/);
   assert.throws(() => validatePublicDomain('trainlive..rtiinstitute.id'), /invalid public hostname/);
 
-  function makeMockFetch({ redirect = 'https://training.test.invalid/', healthStatus = 200, healthBody = '{"service":"trainlive","status":"ready","ready":true}', healthCache = 'no-store', lmsStatus = 404, omitHeader = '' } = {}) {
+  function makeMockFetch({ redirect = 'https://training.test.invalid/', healthStatus = 200, healthBody = '{"service":"trainlive","status":"ready","ready":true}', healthCache = 'no-store', lmsStatus = 404, omitHeader = '', releaseSha = '' } = {}) {
     return async (url) => {
       const headers = new Headers();
       if (url === 'http://training.test.invalid/') {
@@ -78,6 +78,7 @@ import { fileURLToPath } from 'node:url';
       }
       if (url === 'https://training.test.invalid/api/health') {
         if (healthCache) headers.set('cache-control', healthCache);
+        if (releaseSha) headers.set('x-trainlive-build-sha', releaseSha);
         return new Response(healthBody, { status: healthStatus, headers });
       }
       throw new Error(`Unexpected URL in mock fetch: ${url}`);
@@ -87,6 +88,19 @@ import { fileURLToPath } from 'node:url';
   const pass = await runPublicSmoke('training.test.invalid', { fetchImpl: makeMockFetch() });
   assert.equal(pass.ok, true);
   assert.equal(pass.results.length, 6);
+  const approvedSha = 'a'.repeat(40);
+  const releasePass = await runPublicSmoke('training.test.invalid', {
+    expectedReleaseSha: approvedSha, fetchImpl: makeMockFetch({releaseSha: approvedSha})
+  });
+  assert.equal(releasePass.results.at(-1).check, 'release_sha');
+  for (const releaseSha of ['', 'unknown', 'b'.repeat(40)]) {
+    await assert.rejects(() => runPublicSmoke('training.test.invalid', {
+      expectedReleaseSha: approvedSha, fetchImpl: makeMockFetch({releaseSha})
+    }), /deployed build SHA missing or differs/);
+  }
+  await assert.rejects(() => runPublicSmoke('training.test.invalid', {
+    expectedReleaseSha: 'abc123', fetchImpl: makeMockFetch()
+  }), /full lowercase Git SHA/);
 
   await assert.rejects(
     () => runPublicSmoke('training.test.invalid', { fetchImpl: makeMockFetch({ redirect: 'https://training.test.invalid.evil.test/' }) }),
