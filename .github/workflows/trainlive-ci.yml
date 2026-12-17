@@ -284,10 +284,12 @@ jobs:
           pid=$!
           trap 'kill "$pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 60); do
-            if curl --max-time 5 -fsS http://localhost:3360/api/health > /tmp/trainlive-pg18-health.json; then break; fi
+            if curl --max-time 5 -fsS -D /tmp/trainlive-pg18-health.headers http://localhost:3360/api/health > /tmp/trainlive-pg18-health.json; then break; fi
             sleep 1
           done
           jq -e '.service=="trainlive" and .status=="ready" and .ready==true' /tmp/trainlive-pg18-health.json
+          observed_sha="$(awk 'tolower($1)=="x-trainlive-build-sha:" {gsub(/\r/,"",$2); print $2}' /tmp/trainlive-pg18-health.headers)"
+          test "$observed_sha" = "$(git rev-parse HEAD)"
           # Matching-major recovery proof using only disposable PG18 CI data.
           pg18_dump="$(mktemp --suffix=.dump)"
           chmod 600 "$pg18_dump"
