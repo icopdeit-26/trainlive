@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Prove that a pg_dump custom-format backup (.dump, .dump.age, or .dump.gpg) can be
-# verified, decrypted if needed, and restored into an isolated, disposable PostgreSQL 16
+# verified, decrypted if needed, and restored into an isolated, disposable PostgreSQL 16 or 18
 # container. Never touches the TrainLive production DB.
 set -euo pipefail
 set +x
@@ -10,6 +10,8 @@ if [[ $# -ne 1 || ! -f "$backup" || -L "$backup" ]]; then
   echo "Usage: bash deploy/hostinger/restore-drill.sh /secure/path/trainlive-YYYYmmdd.dump[.age|.gpg]" >&2
   exit 2
 fi
+major="${TRAINLIVE_BACKUP_PG_MAJOR:-16}"
+[[ "$major" == 16 || "$major" == 18 ]] || { echo "NO-GO: select PostgreSQL 16 or 18" >&2; exit 2; }
 command -v docker >/dev/null || { echo "Docker Engine is required" >&2; exit 1; }
 docker info >/dev/null 2>&1 || { echo "Docker daemon unavailable" >&2; exit 1; }
 backup="$(realpath "$backup")"
@@ -53,7 +55,7 @@ fi
 docker run --detach --name "$container" --network none \
   --env POSTGRES_HOST_AUTH_METHOD=trust \
   --env POSTGRES_DB=trainlive_restore \
-  --volume "$mount_backup:/backup.dump:ro" postgres:16-alpine >/dev/null
+  --volume "$mount_backup:/backup.dump:ro" "postgres:${major}-alpine" >/dev/null
 ready=false
 for i in $(seq 1 40); do
   # pg_isready can return success during entrypoint bootstrap before the
@@ -109,5 +111,5 @@ if ! docker exec "$container" psql -X -At -v ON_ERROR_STOP=1 -U postgres -d trai
 fi
 fi
 elapsed_sec="$(( $(date +%s) - start_epoch ))"
-echo "PASS: private backup was fully restored and checked in a network-isolated disposable PostgreSQL 16 container (elapsedSec=${elapsed_sec})"
+echo "PASS: private backup was fully restored and checked in a network-isolated disposable PostgreSQL ${major} container (elapsedSec=${elapsed_sec})"
 echo "The disposable database has been scheduled for removal. Record elapsedSec and archive SHA-256 in the operations log."
