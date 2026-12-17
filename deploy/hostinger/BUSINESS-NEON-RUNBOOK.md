@@ -140,3 +140,12 @@ Use a fresh shell without conflicting inherited variables; Node gives inherited 
 
 ## PostgreSQL 18 recovery candidate — matching-major operator gate
 The historical PG16 instructions above apply only to the legacy source. For the separately approved PG18 TrainLive target, install matching PostgreSQL 18 client tools (`psql` and `pg_dump`) on the trusted operator machine, and explicitly set `TRAINLIVE_BACKUP_PG_MAJOR=18` for backup and restore. The default remains 16 for backward compatibility. The approved PG18 target database is named `neondb`; for the Bash export explicitly set `TRAINLIVE_BACKUP_EXPECTED_DB=neondb` after independently checking the project and branch. Do not substitute a different database merely to satisfy the guard. Confirm the source project, branch, database, direct endpoint and major independently before export. The backup commands reject a source/client major mismatch. The disposable restore image is selected from the same allowlist (16 or 18), with no network or production credentials. Use the adjacent ciphertext checksum and an independent recovery custodian; record the actual archive SHA, ledger reconciliation and measured RTO/RPO. The PG18 CI drill uses synthetic data and cannot certify an encrypted hosted backup, offsite restore, or production cutover. Never overwrite or repoint the live DB without approved recovery and cutover controls.
+
+
+## Exact checkout build identity gate
+After deployment, run the public probe with the independently approved full lowercase main commit SHA:
+
+```bash
+node tools/trainlive/business-smoke.mjs --domain trainlive.rtiinstitute.id --expect-release "$APPROVED_RELEASE_SHA"
+```
+The health endpoint reports the Git checkout identity baked into the Next.js build as X-TrainLive-Build-SHA. A missing, unknown or mismatched header fails this release-specific probe. Builds without Git metadata report unknown; obtain a supported build checkout or independently verified hPanel build provenance before release sign-off. Do not set a manual SHA to manufacture a pass. This is checkout identity evidence, not a cryptographic artifact attestation or proof that the live database points at the approved branch. The existing smoke without --expect-release remains technical readiness only. All hosted MFA, isolation, recovery and business acceptance gates still apply.
