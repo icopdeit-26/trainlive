@@ -20,10 +20,12 @@ for cmd in psql pg_dump age sha256sum mktemp stat; do command -v "$cmd" >/dev/nu
 major="${TRAINLIVE_BACKUP_PG_MAJOR:-16}"
 [[ "$major" == 16 || "$major" == 18 ]] || { echo "NO-GO: select PostgreSQL 16 or 18" >&2; exit 2; }
 [[ "$(pg_dump --version)" == *"PostgreSQL) $major."* ]] || { echo "NO-GO: use matching PostgreSQL $major pg_dump" >&2; exit 1; }
+expected_db="${TRAINLIVE_BACKUP_EXPECTED_DB:-trainlive}"
+[[ "$expected_db" == trainlive || "$expected_db" == neondb ]] || { echo "NO-GO: select approved database name" >&2; exit 2; }
 conn="service=$PGSERVICE sslmode=verify-full"
 # The operator must independently verify the service points to the approved
 # source branch and direct endpoint. No credential is passed in argv.
-check="$(psql --no-password --dbname="$conn" -X -At -v ON_ERROR_STOP=1 -c "SELECT current_database()='trainlive' AND current_setting('server_version_num')::integer / 10000 = $major AND EXISTS (SELECT 1 FROM pg_stat_ssl WHERE pid=pg_backend_pid() AND ssl) AND to_regclass('trainlive_meta.schema_migration') IS NOT NULL")"
+check="$(psql --no-password --dbname="$conn" -X -At -v ON_ERROR_STOP=1 -c "SELECT current_database()='$expected_db' AND current_setting('server_version_num')::integer / 10000 = $major AND EXISTS (SELECT 1 FROM pg_stat_ssl WHERE pid=pg_backend_pid() AND ssl) AND to_regclass('trainlive_meta.schema_migration') IS NOT NULL")"
 [[ "$check" == t ]] || { echo "NO-GO: database/TLS/ledger check failed" >&2; exit 1; }
 work="$(mktemp -d "$out/.trainlive-backup.XXXXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
