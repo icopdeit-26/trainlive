@@ -17,18 +17,20 @@ fi
 [[ "$recipient" =~ ^age1[0-9a-z]+$ ]] || { echo "NO-GO: age public recipient required" >&2; exit 1; }
 for cmd in psql pg_dump age sha256sum mktemp stat; do command -v "$cmd" >/dev/null || { echo "NO-GO: missing $cmd" >&2; exit 1; }; done
 [[ "$(stat -c '%a' "$out")" == 700 ]] || { echo "NO-GO: output directory must be mode 700" >&2; exit 1; }
-[[ "$(pg_dump --version)" =~ PostgreSQL\)\ 16\. ]] || { echo "NO-GO: use PostgreSQL 16 pg_dump" >&2; exit 1; }
+major="${TRAINLIVE_BACKUP_PG_MAJOR:-16}"
+[[ "$major" == 16 || "$major" == 18 ]] || { echo "NO-GO: select PostgreSQL 16 or 18" >&2; exit 2; }
+[[ "$(pg_dump --version)" == *"PostgreSQL) $major."* ]] || { echo "NO-GO: use matching PostgreSQL $major pg_dump" >&2; exit 1; }
 conn="service=$PGSERVICE sslmode=verify-full"
 # The operator must independently verify the service points to the approved
 # source branch and direct endpoint. No credential is passed in argv.
-check="$(psql --no-password --dbname="$conn" -X -At -v ON_ERROR_STOP=1 -c "SELECT current_database()='trainlive' AND EXISTS (SELECT 1 FROM pg_stat_ssl WHERE pid=pg_backend_pid() AND ssl) AND to_regclass('trainlive_meta.schema_migration') IS NOT NULL")"
+check="$(psql --no-password --dbname="$conn" -X -At -v ON_ERROR_STOP=1 -c "SELECT current_database()='trainlive' AND current_setting('server_version_num')::integer / 10000 = $major AND EXISTS (SELECT 1 FROM pg_stat_ssl WHERE pid=pg_backend_pid() AND ssl) AND to_regclass('trainlive_meta.schema_migration') IS NOT NULL")"
 [[ "$check" == t ]] || { echo "NO-GO: database/TLS/ledger check failed" >&2; exit 1; }
 work="$(mktemp -d "$out/.trainlive-backup.XXXXXXXX")"
 trap 'rm -rf -- "$work"' EXIT
 archive="$work/trainlive.dump.age"
 pg_dump --no-password --dbname="$conn" --format=custom --compress=6 | age -r "$recipient" -o "$archive"
 [[ -s "$archive" ]] || { echo "NO-GO: empty encrypted archive" >&2; exit 1; }
-(cd "$work"; sha256sum trainlive.dump.age > SHA256SUMS; sha256sum -c SHA256SUMS)
+(cd "$work"; sha256sum trainlive.dump.age > SHA256SUMS; sha256sum -c SHA256SUMS; cp SHA256SUMS trainlive.dump.age.sha256)
 final="$out/trainlive-$(date -u +%Y%m%dT%H%M%SZ)-${work##*.}"
 [[ ! -e "$final" ]] || { echo "NO-GO: backup destination exists" >&2; exit 1; }
 mv -- "$work" "$final"
