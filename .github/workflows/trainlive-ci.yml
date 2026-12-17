@@ -1,26 +1,12 @@
 name: TrainLive integration
 on:
   workflow_dispatch:
+  # Every main commit needs exact-SHA evidence, including workflow-only changes.
   push:
-    paths:
-      - "db/**"
-      - "seed/**"
-      - "tools/trainlive/**"
-      - "apps/trainlive/**"
-      - "deploy/hostinger/**"
-      - "docs/**"
-      - ".dockerignore"
-      - ".github/workflows/trainlive-ci.yml"
+    branches:
+      - main
+  # Do not skip required PR integration checks because only infrastructure changed.
   pull_request:
-    paths:
-      - "db/**"
-      - "seed/**"
-      - "tools/trainlive/**"
-      - "apps/trainlive/**"
-      - "deploy/hostinger/**"
-      - "docs/**"
-      - ".dockerignore"
-      - ".github/workflows/trainlive-ci.yml"
 
 permissions:
   contents: read
