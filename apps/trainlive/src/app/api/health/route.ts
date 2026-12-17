@@ -25,7 +25,10 @@ function readyConfiguration():boolean {
 // This endpoint is a readiness probe, not merely a check for env var presence.
 // Do not disclose connection strings, SQL errors or user data to unauthenticated callers.
 export async function GET() {
-  const headers = {'Cache-Control':'no-store'};
+  const headers = {
+    'Cache-Control':'no-store',
+    'X-TrainLive-Build-SHA': process.env.TRAINLIVE_BUILD_SHA || 'unknown',
+  };
   if (!readyConfiguration()) {
     return NextResponse.json({service:'trainlive', status:'setup_required', ready:false}, {status:503,headers});
   }
