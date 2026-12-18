@@ -1,3 +1,17 @@
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+// Derive identity from the checkout, never from a user-supplied SHA.
+// Artifact-only hosting may omit Git; report unknown rather than claim a match.
+let buildSha = 'unknown';
+try {
+  const sha = execFileSync('git', ['rev-parse', '--verify', 'HEAD'], {
+    cwd: fileURLToPath(new URL('.', import.meta.url)), encoding: 'utf8',
+    timeout: 3000, stdio: ['ignore', 'pipe', 'ignore']
+  }).trim();
+  if (/^[0-9a-f]{40}$/.test(sha)) buildSha = sha;
+} catch { /* no Git checkout: release identity unavailable */ }
+
 /** @type {import('next').NextConfig} */
 // Balanced CSP for Next.js App Router: inline bootstrap scripts are required
 // until nonce-based rendering is implemented and verified across all routes.
@@ -17,6 +31,7 @@ const csp = [
 ].join('; ');
 
 const nextConfig = {
+  env: { TRAINLIVE_BUILD_SHA: buildSha },
   reactStrictMode: true,
   poweredByHeader: false,
   async headers() {
