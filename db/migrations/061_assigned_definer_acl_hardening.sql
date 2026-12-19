@@ -1,5 +1,5 @@
 BEGIN;
--- SECURITY DEFINER hardening: the web role inherits trainlive_app, so keep
+-- Function privilege hardening: the web role inherits trainlive_app, so keep
 -- the explicit application grant while removing the unnecessary PUBLIC grant.
 REVOKE EXECUTE ON FUNCTION trainlive.assigned(uuid,text[]) FROM PUBLIC;
 
