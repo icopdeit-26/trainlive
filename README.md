@@ -21,7 +21,7 @@ Use the [Business + Neon runbook](deploy/hostinger/BUSINESS-NEON-RUNBOOK.md) for
 - tools/trainlive/test-multiclass-sim.mjs, test-ui-multiclass.mjs — 3 parallel classes × 30+ participants: full-session API simulation with score reconciliation, and browser UAT of every participant/facilitator button and menu
 - db/migrations/014_latest_content_and_capacity.sql — newest published content for new classes; 40-seat classes; join throttle 80 per IP per class / 10 min
 - tools/trainlive — idempotent content seeder, class factory and seed validation
-- apps/trainlive — patched Next.js 15.5.29 / React 19 mobile UI, facilitator staging console, individual worksheets, reports and class-scoped CSV/XLSX/PDF exports
+- apps/trainlive — patched Next.js 15.5.31 / React 19 mobile UI, facilitator staging console, individual worksheets, reports and class-scoped CSV/XLSX/PDF exports
 - .github/workflows/trainlive-ci.yml — real Postgres CI tests, build and REST cross-class smoke test
 - docs/DECISIONS.md — decisions, limitations and security boundaries
 
