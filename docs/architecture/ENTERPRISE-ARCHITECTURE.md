@@ -23,7 +23,7 @@ flowchart LR
   end
 
   subgraph AppTier["Hostinger KVM VPS — Application Tier (edge + private_db)"]
-    Next["Next.js 15.5.29 App Router (Node 22, non-root)\n- SSR Pages & API Routes\n- Zod Input Validation\n- Origin/Fetch-Metadata CSRF Guard\n- JWT Session & TOTP 2FA / Optional OIDC\n- PDF-lib + Fontkit + DejaVu Unicode + QR Engine"]
+    Next["Next.js 15.5.31 App Router (Node 22, non-root)\n- SSR Pages & API Routes\n- Zod Input Validation\n- Origin/Fetch-Metadata CSRF Guard\n- JWT Session & TOTP 2FA / Optional OIDC\n- PDF-lib + Fontkit + DejaVu Unicode + QR Engine"]
   end
 
   subgraph DataTier["Hostinger KVM VPS — Private Database Network (Docker: private_db, internal: true)"]
@@ -138,7 +138,7 @@ References verified against **OWASP Top 10:2021**, **OWASP ASVS v4.0.3**, and **
 | Rate Limiting / Brute Force | API4:2023 / ASVS V2.2 | Distributed DB-backed HMAC-sharded join & certificate recovery throttling (`allow_join_attempt`); admin 2FA account lockout | SQL tests `03`, `06`; recovery route throttle |
 | Answer Leakage / Business Logic Abuse | API6:2023 / ASVS V11 | Server-side state machine (`idle -> open -> closed -> revealed`); correct answers never returned before reveal; atomic class close stops late answers; maker-checker (`CHECK(decided_by IS DISTINCT FROM requested_by)`) | SQL tests `01`, `31`, `37`, `40`, `42`, `43`; CI lifecycle test |
 | Sensitive Data Exposure | Top 10 A02 / API3:2023 | Public `/verify-certificate` returns status/dates only (zero PII, zero scores); `privateError()` emits bounded SQLSTATE only; `/api/health` exposes no DB strings or errors; recovery tokens stored as SHA-256 hash only | SQL tests `39`, `45`; `verify-certificate` audit |
-| Dependency & Build Integrity | Top 10 A06 / A08 | Committed `package-lock.json`, `npm ci` in Dockerfile & CI, `next@15.5.29` patched, `npm audit --omit=dev --audit-level=critical` gate | CI audit step; `BL-006`, `BL-007` |
+| Dependency & Build Integrity | Top 10 A06 / A08 | Committed `package-lock.json`, `npm ci` in Dockerfile & CI, `next@15.5.31` patched, `npm audit --omit=dev --audit-level=critical` gate | CI audit step; `BL-006`, `BL-007` |
 
 ---
 
